@@ -371,7 +371,8 @@ def main(argv: list[str] | None = None) -> int:
     searcher = Searcher(client, s.qdrant_collection, embedder)
 
     if not args.allow_paid:
-        dry = BaselinePipeline(searcher, FakeLLM(["{}"]), s.baseline_top_k, s.answer_max_tokens)
+        dry_k = s.engine_top_k if args.router else s.baseline_top_k
+        dry = BaselinePipeline(searcher, FakeLLM(["{}"]), dry_k, s.answer_max_tokens)
         count: TokenCounter = rough_tokens
         router_count: TokenCounter = rough_tokens
         how = "rough estimate (4 characters per token; no API key)"
@@ -447,13 +448,13 @@ def main(argv: list[str] | None = None) -> int:
                                          max_length=s.reranker_max_length,
                                          batch_size=s.reranker_batch_size)  # fmt: skip
         pipeline = RoutedPipeline(
-            router, routed_searcher, checked, s.baseline_top_k, s.table_parts_max_extra
+            router, routed_searcher, checked, s.engine_top_k, s.table_parts_max_extra
         )
     max_cost = args.max_cost if args.max_cost is not None else s.baseline_max_cost_usd
     started = datetime.now().strftime("%Y%m%d-%H%M%S")
     rows, stopped = run(questions, pipeline, max_cost)
     meta = {"started": started, "dev_set": args.dev_set, "model": s.answer_model,
-            "top_k": s.baseline_top_k,
+            "top_k": s.engine_top_k if args.router else s.baseline_top_k,
             "collection": s.qdrant_collection, "thinking": s.answer_thinking,
             "max_cost_usd": max_cost, "stopped_by_cost_limit": stopped,
             "questions_run": len(rows), "questions_planned": len(questions)}  # fmt: skip

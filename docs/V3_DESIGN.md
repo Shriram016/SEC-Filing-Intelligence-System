@@ -89,7 +89,8 @@ One swappable model layer. [ADR-0005](adr/0005-model-providers.md)
 | Refuse / ask back / advice route / not covered | Core |
 | Compare companies | Low priority, dev-tested only (Q16) |
 | Flag conflicts | Not in v1; only if real conflicts are found (Q15) |
-| BM25 keyword search, reranker | Only on measured need (Q26, Q27) |
+| Reranker | Core since Q111 (measured need): 100 candidates → top 10 per step (Q114) |
+| BM25 keyword search | Only on measured need (Q26, Q27) |
 | Agent loop | Only if plan first fails for most cases (Q28) |
 
 No "minimum version" cut line: the full plan is built. Q14.

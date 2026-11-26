@@ -65,7 +65,7 @@ def build_runtime(s: Settings) -> Runtime:
         Router(router_llm, catalog, s.router_max_tokens, s.router_year_rule),
         searcher,
         CheckedAnswerer(answer_llm, s.checked_max_tokens),
-        s.baseline_top_k,
+        s.engine_top_k,
         s.table_parts_max_extra,
     )
 

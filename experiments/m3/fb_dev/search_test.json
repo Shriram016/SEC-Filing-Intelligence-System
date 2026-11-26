@@ -1,0 +1,1002 @@
+{
+ "fb_00206": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": false,
+   "rank": null,
+   "rerank_rank": null,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": false,
+   "rank": null,
+   "rerank_rank": null,
+   "n_docs": 4,
+   "chunks": 8
+  }
+ },
+ "fb_00215": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 22,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 22,
+   "n_docs": 1,
+   "chunks": 5
+  }
+ },
+ "fb_00299": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 5,
+   "rerank_rank": 5,
+   "n_docs": 1,
+   "chunks": 6
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 5,
+   "rerank_rank": 5,
+   "n_docs": 4,
+   "chunks": 6
+  }
+ },
+ "fb_00394": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 6,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 6,
+   "n_docs": 4,
+   "chunks": 5
+  }
+ },
+ "fb_00464": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 1,
+   "rerank_rank": 1,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 1,
+   "rerank_rank": 1,
+   "n_docs": 1,
+   "chunks": 5
+  }
+ },
+ "fb_00517": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 1,
+   "chunks": 7
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 1,
+   "chunks": 7
+  }
+ },
+ "fb_00521": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 1,
+   "chunks": 6
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 5,
+   "chunks": 6
+  }
+ },
+ "fb_00552": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 8,
+   "n_docs": 1,
+   "chunks": 6
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 8,
+   "n_docs": 1,
+   "chunks": 6
+  }
+ },
+ "fb_00585": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 29,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 29,
+   "n_docs": 1,
+   "chunks": 5
+  }
+ },
+ "fb_00603": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 1,
+   "rerank_rank": 1,
+   "n_docs": 1,
+   "chunks": 7
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 1,
+   "rerank_rank": 1,
+   "n_docs": 1,
+   "chunks": 7
+  }
+ },
+ "fb_00651": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 1,
+   "rerank_rank": 1,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 1,
+   "rerank_rank": 1,
+   "n_docs": 2,
+   "chunks": 5
+  }
+ },
+ "fb_00684": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 4,
+   "rerank_rank": 4,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": false,
+   "rank": null,
+   "rerank_rank": null,
+   "n_docs": 3,
+   "chunks": 5
+  }
+ },
+ "fb_00685": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 23,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 25,
+   "n_docs": 4,
+   "chunks": 6
+  }
+ },
+ "fb_00711": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 15,
+   "n_docs": 1,
+   "chunks": 6
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 10,
+   "n_docs": 2,
+   "chunks": 7
+  }
+ },
+ "fb_00720": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 66,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 66,
+   "n_docs": 1,
+   "chunks": 5
+  }
+ },
+ "fb_00724": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 8,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 31,
+   "n_docs": 2,
+   "chunks": 8
+  }
+ },
+ "fb_00799": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 14,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": false,
+   "rank": null,
+   "rerank_rank": null,
+   "n_docs": 3,
+   "chunks": 5
+  }
+ },
+ "fb_00839": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 7,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 9,
+   "n_docs": 4,
+   "chunks": 5
+  }
+ },
+ "fb_00941": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 1,
+   "chunks": 5
+  }
+ },
+ "fb_01077": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 3,
+   "rerank_rank": 3,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 10,
+   "n_docs": 4,
+   "chunks": 6
+  }
+ },
+ "fb_01107": {
+  "doc": {
+   "page": true,
+   "all": false,
+   "pool": true,
+   "rank": 4,
+   "rerank_rank": 4,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": true,
+   "all": false,
+   "pool": true,
+   "rank": 4,
+   "rerank_rank": 4,
+   "n_docs": 1,
+   "chunks": 5
+  }
+ },
+ "fb_01198": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 1,
+   "rerank_rank": 1,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 1,
+   "rerank_rank": 1,
+   "n_docs": 2,
+   "chunks": 5
+  }
+ },
+ "fb_01275": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 5,
+   "rerank_rank": 5,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 6,
+   "n_docs": 4,
+   "chunks": 6
+  }
+ },
+ "fb_01319": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 1,
+   "chunks": 8
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 1,
+   "chunks": 8
+  }
+ },
+ "fb_01351": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 1,
+   "chunks": 6
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 1,
+   "chunks": 6
+  }
+ },
+ "fb_01476": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 4,
+   "chunks": 5
+  }
+ },
+ "fb_01487": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 3,
+   "rerank_rank": 3,
+   "n_docs": 1,
+   "chunks": 6
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 3,
+   "rerank_rank": 3,
+   "n_docs": 4,
+   "chunks": 6
+  }
+ },
+ "fb_01491": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 1,
+   "rerank_rank": 1,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 1,
+   "rerank_rank": 1,
+   "n_docs": 4,
+   "chunks": 5
+  }
+ },
+ "fb_01902": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 2,
+   "chunks": 5
+  }
+ },
+ "fb_01930": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 1,
+   "chunks": 7
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": false,
+   "rank": null,
+   "rerank_rank": null,
+   "n_docs": 3,
+   "chunks": 5
+  }
+ },
+ "fb_01964": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 1,
+   "rerank_rank": 1,
+   "n_docs": 1,
+   "chunks": 6
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 1,
+   "rerank_rank": 1,
+   "n_docs": 1,
+   "chunks": 6
+  }
+ },
+ "fb_02024": {
+  "doc": {
+   "page": true,
+   "all": false,
+   "pool": true,
+   "rank": 1,
+   "rerank_rank": 1,
+   "n_docs": 1,
+   "chunks": 6
+  },
+  "company_year": {
+   "page": true,
+   "all": false,
+   "pool": true,
+   "rank": 1,
+   "rerank_rank": 1,
+   "n_docs": 1,
+   "chunks": 6
+  }
+ },
+ "fb_02119": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": false,
+   "rank": null,
+   "rerank_rank": null,
+   "n_docs": 1,
+   "chunks": 6
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": false,
+   "rank": null,
+   "rerank_rank": null,
+   "n_docs": 4,
+   "chunks": 6
+  }
+ },
+ "fb_02608": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 10,
+   "n_docs": 1,
+   "chunks": 7
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 10,
+   "n_docs": 1,
+   "chunks": 7
+  }
+ },
+ "fb_03029": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 6,
+   "n_docs": 1,
+   "chunks": 6
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 6,
+   "n_docs": 1,
+   "chunks": 6
+  }
+ },
+ "fb_03471": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 1,
+   "chunks": 8
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 1,
+   "chunks": 8
+  }
+ },
+ "fb_03473": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 6,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 6,
+   "n_docs": 1,
+   "chunks": 5
+  }
+ },
+ "fb_03856": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 1,
+   "chunks": 8
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 1,
+   "chunks": 8
+  }
+ },
+ "fb_03882": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 30,
+   "n_docs": 1,
+   "chunks": 6
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 30,
+   "n_docs": 1,
+   "chunks": 6
+  }
+ },
+ "fb_04209": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 2,
+   "rerank_rank": 2,
+   "n_docs": 1,
+   "chunks": 5
+  }
+ },
+ "fb_04254": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 1,
+   "rerank_rank": 1,
+   "n_docs": 1,
+   "chunks": 6
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 1,
+   "rerank_rank": 1,
+   "n_docs": 1,
+   "chunks": 6
+  }
+ },
+ "fb_04302": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 7,
+   "n_docs": 1,
+   "chunks": 6
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 7,
+   "n_docs": 1,
+   "chunks": 6
+  }
+ },
+ "fb_04481": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 9,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 12,
+   "n_docs": 2,
+   "chunks": 5
+  }
+ },
+ "fb_04700": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 1,
+   "rerank_rank": 1,
+   "n_docs": 1,
+   "chunks": 6
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 1,
+   "rerank_rank": 1,
+   "n_docs": 1,
+   "chunks": 6
+  }
+ },
+ "fb_04854": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 9,
+   "n_docs": 1,
+   "chunks": 7
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 9,
+   "n_docs": 1,
+   "chunks": 7
+  }
+ },
+ "fb_06247": {
+  "doc": {
+   "page": true,
+   "all": false,
+   "pool": true,
+   "rank": 4,
+   "rerank_rank": 4,
+   "n_docs": 1,
+   "chunks": 6
+  },
+  "company_year": {
+   "page": true,
+   "all": false,
+   "pool": true,
+   "rank": 4,
+   "rerank_rank": 4,
+   "n_docs": 1,
+   "chunks": 6
+  }
+ },
+ "fb_06741": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 18,
+   "n_docs": 1,
+   "chunks": 6
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 18,
+   "n_docs": 1,
+   "chunks": 6
+  }
+ },
+ "fb_07661": {
+  "doc": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 5,
+   "rerank_rank": 5,
+   "n_docs": 1,
+   "chunks": 7
+  },
+  "company_year": {
+   "page": true,
+   "all": true,
+   "pool": true,
+   "rank": 5,
+   "rerank_rank": 5,
+   "n_docs": 1,
+   "chunks": 7
+  }
+ },
+ "fb_09724": {
+  "doc": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 6,
+   "n_docs": 1,
+   "chunks": 5
+  },
+  "company_year": {
+   "page": false,
+   "all": false,
+   "pool": true,
+   "rank": null,
+   "rerank_rank": 6,
+   "n_docs": 1,
+   "chunks": 5
+  }
+ },
+ "fb_10136": {
+  "doc": {
+   "page": true,
+   "all": false,
+   "pool": true,
+   "rank": 4,
+   "rerank_rank": 4,
+   "n_docs": 1,
+   "chunks": 7
+  },
+  "company_year": {
+   "page": true,
+   "all": false,
+   "pool": true,
+   "rank": 4,
+   "rerank_rank": 4,
+   "n_docs": 1,
+   "chunks": 7
+  }
+ }
+}

@@ -44,3 +44,7 @@ htmlcov/
 /experiments/m1a/results/
 /experiments/m1b/audit_pages/
 /experiments/m1b/audit_pages_*/
+
+# FB-dev run outputs hold FinanceBench text (do not redistribute)
+experiments/m3/fb_dev/runs/
+experiments/m3/router_check/fb_dev/

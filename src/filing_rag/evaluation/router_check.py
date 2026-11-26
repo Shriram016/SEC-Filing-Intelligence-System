@@ -59,6 +59,8 @@ def check_one(
         "router_reason": d.output.reason if d.output else None,
         "doc_type": d.output.doc_type if d.output else None,
         "too_many_steps": d.too_many_steps,
+        "standalone_question": d.output.standalone_question if d.output else None,
+        "router_reply": d.calls[-1].text if d.calls else None,  # raw JSON, before code clean-up
         "steps": step_rows(d),
         "gold_steps": [{"company": c, "year": y} for c, y in sorted(gold, key=_pair_text)],
         "steps_ok": (got == gold) if q.gold_steps is not None else None,
@@ -80,6 +82,8 @@ def check_one(
         row["docs_ok"] = not missing
         found = [h for hits in step_hits for h in hits]
         row["page_found"] = any(h.covers(e.doc_name, e.page) for h in found for e in q.evidence)
+        row["pages_all"] = all(any(h.covers(e.doc_name, e.page) for h in found)
+                               for e in q.evidence)  # fmt: skip
     elif q.evidence:
         row["docs_ok"] = row["page_found"] = False
     return row
@@ -253,14 +257,14 @@ def main(argv: list[str] | None = None) -> int:
                               batch_size=s.reranker_batch_size)  # fmt: skip
     router = Router(AnthropicLLM(s, allow_paid=True, role="router"), catalog,
                     s.router_max_tokens, s.router_year_rule)  # fmt: skip
-    pipe = RoutedPipeline(router, searcher, _NoAnswer(), s.baseline_top_k,
+    pipe = RoutedPipeline(router, searcher, _NoAnswer(), s.engine_top_k,
                           s.table_parts_max_extra)  # fmt: skip
     started = datetime.now().strftime("%Y%m%d-%H%M%S")
     rows, stopped = run_check(questions, router, lambda d: pipe.retrieve_steps(d)[2],
                               args.max_cost)  # fmt: skip
     meta = {"started": started, "router_model": s.router_model, "router_effort": s.router_effort,
             "year_rule": s.router_year_rule, "collection": s.qdrant_collection,
-            "top_k": s.baseline_top_k, "reranker": s.reranker_model or None,
+            "top_k": s.engine_top_k, "reranker": s.reranker_model or None,
             "reranker_candidates": s.reranker_candidates, "max_cost_usd": args.max_cost,
             "stopped_by_cost_limit": stopped, "questions_run": len(rows),
             "questions_planned": len(questions)}  # fmt: skip

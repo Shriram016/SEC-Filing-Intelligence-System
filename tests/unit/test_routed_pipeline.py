@@ -85,13 +85,13 @@ def make(route_text: str) -> tuple[RoutedPipeline, FakeLLM, FakeLLM, RecordingSe
     return pipe, router_llm, answer_llm, searcher
 
 
-def test_answer_route_searches_chosen_documents_with_standalone_question() -> None:
+def test_answer_route_searches_chosen_documents_with_step_search_text() -> None:
     pipe, rllm, allm, searcher = make(route_reply())
     r = pipe.answer("Apple revenue 2022?")
     assert r.decision is not None and r.decision.route == Route.ANSWER
     assert searcher.calls == [
-        {"query": "What was Apple's revenue in FY2022?", "k": 5, "doc_names": ["APPLE_2022_10K"]}
-    ]
+        {"query": "Apple revenue 2022", "k": 5, "doc_names": ["APPLE_2022_10K"]}
+    ]  # Q114: the step search text; the writer still gets the standalone question
     assert r.answer is not None and r.answer.value == 100
     assert len(rllm.calls) == 1 and len(allm.calls) == 1
     assert "Question: What was Apple's revenue in FY2022?" in allm.calls[0]["user"]

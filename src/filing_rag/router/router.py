@@ -183,8 +183,10 @@ RULES = """Fill the JSON fields:
     - a period that ends in a year ("five years ended May 31, 2020"): one step, the end year.
     - a forecast or target year ("expects ... by 2025"): not a step.
     Do not add years the question does not name or imply.
-  - search: a short search text for this one fact, with the company, the item and the year
-    (for example "Apple total net sales fiscal 2021").
+  - search: a short search text for this one fact: the company, the line-item names that a
+    US filing uses for it (not abbreviations or analyst terms), the statement that holds it
+    (income statement, balance sheet, cash flow statement) and the year (for example "Apple
+    total net sales, income statement fiscal 2021").
 - doc_type: only when the question names the filing type ("10-K", "10-Q", "8-K", "earnings
   release", "annual report"). Otherwise null. Do not guess it from the metric.
 - metric: the financial item asked about, in a few words (for example "revenue"), or null."""
@@ -259,10 +261,12 @@ class RouteDecision:
         return self.selection.doc_names if self.selection else None
 
     def searches(self) -> list[tuple[str, list[str] | None]]:
-        """(search text, documents) per step. One step → the standalone question (as in M2)."""
-        if len(self.steps) <= 1:
+        """(search text, documents) per step. Every step uses its own `search` text, written in
+        filing words (Q114; until Q114 a one-step plan used the standalone question). No step
+        (or an empty search text) → the standalone question."""
+        if not self.steps:
             return [(self.search_question, self.doc_names)]
-        return [(s.search, s.doc_names) for s in self.steps]
+        return [(s.search.strip() or self.search_question, s.doc_names) for s in self.steps]
 
     @property
     def cost_usd(self) -> float:

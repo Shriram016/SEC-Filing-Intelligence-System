@@ -12,6 +12,8 @@ def test_defaults_and_derived_paths() -> None:
     assert len(s.financebench_commit) == 40
     assert s.ingest_dir == Path("data/v3_v2")
     assert s.qdrant_collection == "chunks_v2"  # Q106
+    assert s.engine_top_k == 10  # Q114: routed engine
+    assert s.baseline_top_k == 5  # frozen baseline
     other = Settings(_env_file=None, ingest_dir_name="v3_chunks_v2")  # type: ignore[call-arg]
     assert other.ingest_dir == Path("data/v3_chunks_v2")
 

@@ -189,8 +189,15 @@ def test_two_years_give_two_steps_with_their_own_documents() -> None:
                             ("Apple revenue 2022", ["APPLE_2022_10K"])]  # fmt: skip
 
 
-def test_one_step_searches_with_the_standalone_question() -> None:
+def test_one_step_searches_with_its_search_text() -> None:
+    """Q114: a one-step plan also uses the step's search text (filing words)."""
     r, _ = router(reply(steps=[step(search="Apple net sales FY2022")]))
+    d = r.decide("Apple revenue 2022?")
+    assert d.searches() == [("Apple net sales FY2022", ["APPLE_2022_10K"])]
+
+
+def test_empty_search_text_falls_back_to_the_standalone_question() -> None:
+    r, _ = router(reply(steps=[step(search="  ")]))
     d = r.decide("Apple revenue 2022?")
     assert d.searches() == [("What was Apple's revenue in FY2022?", ["APPLE_2022_10K"])]
 

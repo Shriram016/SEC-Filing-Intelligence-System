@@ -63,6 +63,9 @@ class Settings(BaseSettings):
 
     # Plain-RAG baseline (docs/v3/evaluation.md §3)
     baseline_top_k: int = 5
+    # Routed engine (Q114): chunks per step sent to the writer after the rerank. FB-dev free
+    # search test: gold page in top 5 = 29/50, top 10 = 40/50. The frozen baseline keeps 5.
+    engine_top_k: int = 10
     table_parts_max_extra: int = 3  # Q105: parts of a split table added after the search
     # Reranker (Q111): a local cross-encoder sorts `reranker_candidates` search results per
     # step and keeps the best top_k. On by default (user decision 2026-11-26, Q111);
