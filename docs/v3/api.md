@@ -37,7 +37,7 @@ The answer is streamed only **after** the quote checks pass. The user never sees
 
 ```
 progress {"stage": "routing" | "searching" | "answering" | "checking"}
-answer   {"status": "answer" | "partial" | "refused", "route", "text", "value", "unit",
+answer   {"status": "answer" | "partial" | "refused" | "text" (Q116), "route", "text", "value", "unit",
           "period", "citations": [{"doc_name", "company", "doc_type", "period_end", "page", "quote"}]}
 done     {"request_id", "cost_usd", "latency_s"}
 error    {"code": "router_failed" | "answer_failed" | "timeout" | "cost_cap" | "internal",

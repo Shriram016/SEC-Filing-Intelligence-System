@@ -94,3 +94,40 @@ def test_a_run_never_overwrites_an_earlier_run(tmp_path: Path) -> None:
     write_run(tmp_path, rows, meta())
     with pytest.raises(FileExistsError):
         write_run(tmp_path, rows, meta())
+
+
+def test_an_exception_stops_the_run_cleanly_and_keeps_the_rows() -> None:
+    """Q115: an API outage or the CLI usage limit keeps the rows so far (for --resume)."""
+    calls = {"n": 0}
+
+    def flaky(system: str, user: str) -> str:
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("usage limit")
+        return reply(100)
+
+    qs = [question(f"dev_000{i}", 100) for i in range(1, 4)]
+    seen: list[str] = []
+    errors: list[str] = []
+    pipe = BaselinePipeline(FakeSearcher(), FakeLLM([flaky]))
+    rows, stopped = run(qs, pipe, 2.0, on_row=lambda r: seen.append(r["id"]), errors=errors)
+    assert [r["id"] for r in rows] == seen == ["dev_0001"]
+    assert not stopped and errors == ["dev_0002: RuntimeError: usage limit"]
+
+
+def test_without_an_error_list_the_exception_is_raised() -> None:
+    def boom(system: str, user: str) -> str:
+        raise RuntimeError("x")
+
+    with pytest.raises(RuntimeError):
+        run([question("dev_0001", 1)], BaselinePipeline(FakeSearcher(), FakeLLM([boom])), 2.0)
+
+
+def test_done_rows_keeps_finished_rows_and_the_last_copy(tmp_path: Path) -> None:
+    from filing_rag.evaluation.baseline import CHECKPOINT, done_rows
+
+    assert done_rows(tmp_path) == []
+    lines = [{"id": "a", "error": "x"}, {"id": "b", "error": None}, {"id": "a", "error": None},
+             {"id": "c", "error": "router failed"}]  # fmt: skip
+    (tmp_path / CHECKPOINT).write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+    assert sorted(r["id"] for r in done_rows(tmp_path)) == ["a", "b"]

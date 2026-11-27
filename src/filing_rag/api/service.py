@@ -34,7 +34,7 @@ from filing_rag.engine.routed import Progress, RoutedResult
 from filing_rag.router.router import Turn, step_rows
 
 log = logging.getLogger("filing_rag.api")
-AnswerStatus = Literal["answer", "partial", "refused"]
+AnswerStatus = Literal["answer", "partial", "refused", "text"]
 
 MSG_ROUTER = "The question could not be processed. Please try again."
 MSG_ANSWER = "The answer could not be produced. Please try again."

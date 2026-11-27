@@ -61,6 +61,23 @@ class Settings(BaseSettings):
     router_effort: str | None = "low"
     router_year_rule: Literal["A", "B"] = "A"  # Q104: Y else Y+1 (A) or always Y and Y+1 (B)
 
+    # Judge model (evaluation.md, Q115): marks answers that are not one plain number.
+    judge_model: str = "claude-sonnet-5-5"
+    judge_price_in_per_mtok: float = 2.0
+    judge_price_out_per_mtok: float = 10.0
+    judge_max_tokens: int = 1024
+    judge_effort: str | None = "medium"
+
+    # Model backend for the eval runners (Q115). "api" = AnthropicLLM (paid, the default and the
+    # only backend of the API service and the final runs). "cli" = TEMPORARY, DEV ONLY: the local
+    # `claude -p` on the user's Claude subscription, for repeated FB-dev runs at no API cost.
+    llm_backend: Literal["api", "cli"] = "api"
+    claude_cli_path: str = "claude"
+    claude_cli_timeout_s: float = 300.0
+    # The CLI cannot send thinking "between_tools" (the writer's API setting); low effort is the
+    # closest it can get. None = the CLI default.
+    cli_answer_effort: str | None = "low"
+
     # Plain-RAG baseline (docs/v3/evaluation.md §3)
     baseline_top_k: int = 5
     # Routed engine (Q114): chunks per step sent to the writer after the rerank. FB-dev free

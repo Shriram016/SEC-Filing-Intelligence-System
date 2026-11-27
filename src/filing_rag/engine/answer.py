@@ -131,6 +131,9 @@ SYSTEM = (
 
 RULES = """Answer from the extracts only, as JSON:
 - found: false if the extracts do not contain what the question needs. Then claims may be empty.
+  found is true when the answer is that something is absent or does not apply (for example
+  "no acquisitions were made", "gross margin is not a relevant metric for a bank", "no such
+  line, so 0"); then claims may be empty and the answer explains it in words, with no numbers.
 - claims: the facts you use, one per number or statement. For each claim:
   - id: "c1", "c2", ...
   - label: a short name of the fact with company and period, e.g. "Apple net sales, FY2023".
@@ -147,17 +150,16 @@ RULES = """Answer from the extracts only, as JSON:
   - op, with its inputs in order:
     "add" (2 or more), "subtract" (first minus second), "multiply" (2 or more),
     "divide" (first / second), "ratio_pct" (first / second x 100, e.g. a margin),
-    "pct_change" (from first to second, in %).
+    "pct_change" (from first to second, in %), "average" (2 or more).
   - inputs: each is {"ref": "c1", "const": null} for a claim or an earlier calculation, or
     {"ref": null, "const": 3} for a fixed number. Use a fixed number only when it is written in
-    the question (e.g. 365 in a formula) or for a count or factor such as 1, 2, 3, 4, 12, 100
-    (e.g. an average = add the values, then divide by the count). Every value from the
-    filings must be a claim, never a fixed number. Set exactly one of the two fields; the
-    other is null (never ""). Example, the average of three margins k1, k2, k3:
-      {"id": "k4", "op": "add", "inputs": [{"ref": "k1", "const": null},
+    the question (e.g. 365 in a formula) or for a count or factor such as 1, 2, 3, 4, 12, 100.
+    Every value from the filings must be a claim, never a fixed number. Set exactly one of the
+    two fields; the other is null (never ""). Example, the average of three margins k1, k2, k3:
+      {"id": "k4", "op": "average", "inputs": [{"ref": "k1", "const": null},
         {"ref": "k2", "const": null}, {"ref": "k3", "const": null}], ...}
-      {"id": "k5", "op": "divide", "inputs": [{"ref": "k4", "const": null},
-        {"ref": null, "const": 3}], ...}
+  - Do not change the scale yourself: code converts thousand / million / billion. A claim in
+    "USD thousand" can be the main item of a question that asks for USD millions.
   - label: what the result is, e.g. "free cash flow, nine months FY2023"; unit: the unit you
     expect, or null.
 - main: the id of the claim or calculation that answers the question; null for an answer

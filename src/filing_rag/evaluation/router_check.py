@@ -192,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     from filing_rag.evaluation.dev_set import validate_dev_set
     from filing_rag.ingest.embed import BgeEmbedder
-    from filing_rag.llm.client import AnthropicLLM
+    from filing_rag.llm.factory import make_llm
     from filing_rag.router.catalog import DocCatalog
     from filing_rag.router.router import SYSTEM, build_schema, build_user
     from filing_rag.search.reranker import build_searcher
@@ -255,14 +255,15 @@ def main(argv: list[str] | None = None) -> int:
                               s.reranker_model, s.reranker_candidates,
                               max_length=s.reranker_max_length,
                               batch_size=s.reranker_batch_size)  # fmt: skip
-    router = Router(AnthropicLLM(s, allow_paid=True, role="router"), catalog,
+    router = Router(make_llm(s, allow_paid=True, role="router"), catalog,
                     s.router_max_tokens, s.router_year_rule)  # fmt: skip
     pipe = RoutedPipeline(router, searcher, _NoAnswer(), s.engine_top_k,
                           s.table_parts_max_extra)  # fmt: skip
     started = datetime.now().strftime("%Y%m%d-%H%M%S")
     rows, stopped = run_check(questions, router, lambda d: pipe.retrieve_steps(d)[2],
                               args.max_cost)  # fmt: skip
-    meta = {"started": started, "router_model": s.router_model, "router_effort": s.router_effort,
+    meta = {"started": started, "llm_backend": s.llm_backend,
+            "router_model": s.router_model, "router_effort": s.router_effort,
             "year_rule": s.router_year_rule, "collection": s.qdrant_collection,
             "top_k": s.engine_top_k, "reranker": s.reranker_model or None,
             "reranker_candidates": s.reranker_candidates, "max_cost_usd": args.max_cost,

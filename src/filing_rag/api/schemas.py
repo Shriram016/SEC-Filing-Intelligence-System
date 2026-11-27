@@ -44,7 +44,7 @@ class AnswerEvent(BaseModel):
     """The checked answer, sent once after the checks (Q67). A route that stops before
     the search (unrelated, advice, unclear, not covered) is `refused` with its reply."""
 
-    status: Literal["answer", "partial", "refused"]
+    status: Literal["answer", "partial", "refused", "text"]
     route: str
     text: str
     value: float | None = None

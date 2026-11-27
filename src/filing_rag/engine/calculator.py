@@ -7,14 +7,17 @@ different families (USD vs % vs count) are refused, and so is a division by zero
 
 Q113 units: `multiply` takes at most one input with a unit and keeps it; `divide` by a fixed
 number keeps the unit of the first input; amount / amount is a plain ratio (no unit).
+Q116: `average` (2+ inputs, like `add`); an amount divided or multiplied by 1,000 / 1,000,000 /
+1,000,000,000 keeps its size and gets a new scale word in its unit.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from filing_rag.numbers import unit_family, unit_scale
+from filing_rag.numbers import SCALE_RE, unit_family, unit_scale
 
 
 class CalcError(ValueError):
@@ -58,12 +61,50 @@ def _amounts(inputs: Sequence[Quantity]) -> tuple[list[float], str | None]:
     return [q.value * unit_scale(q.unit) / base for q in inputs], inputs[0].unit
 
 
-OPS = ("add", "subtract", "multiply", "divide", "ratio_pct", "pct_change")
-MANY_INPUTS = ("add", "multiply")  # 2 or more; every other op takes exactly 2
+OPS = ("add", "subtract", "multiply", "divide", "ratio_pct", "pct_change", "average")
+MANY_INPUTS = ("add", "multiply", "average")  # 2 or more; every other op takes exactly 2
+SCALE_CONSTANTS = frozenset({1e3, 1e6, 1e9})  # Q116: change the scale of an amount
+_SCALE_NAMES = {1e3: "thousand", 1e6: "million", 1e9: "billion", 1e12: "trillion"}
+_SCALE_WORD_RE = re.compile(SCALE_RE.pattern, re.IGNORECASE)
 
 
 def _has_unit(q: Quantity) -> bool:
     return not q.const and q.unit is not None
+
+
+def rescale_unit(unit: str, factor: float) -> str:
+    """The unit of the same amount after value / factor: ("USD thousand", 1e3) -> "USD million";
+    ("USD million", 1e-3) -> "USD thousand"; ("shares", 1e6) -> "million shares"."""
+    new = unit_scale(unit) * factor
+    base = _SCALE_WORD_RE.sub("", unit).strip()
+    base = re.sub(r"\s+", " ", base)
+    match = next((s for s in [1.0, *_SCALE_NAMES] if abs(new / s - 1) < 1e-9), None)
+    if match is None:
+        raise CalcError(f"no scale word for {new:g}")
+    if match == 1.0:
+        return base
+    word = _SCALE_NAMES[match]
+    return f"{base} {word}" if unit_family(unit) == "usd" else f"{word} {base}"
+
+
+def _rescale(inputs: Sequence[Quantity], op: str) -> CalcResult | None:
+    """Q116: an amount divided (or multiplied) by 1,000 / 1,000,000 / 1,000,000,000 is the same
+    quantity in a new scale. None when this is not such a calculation."""
+    if op not in ("divide", "multiply") or len(inputs) != 2:
+        return None
+    a, b = inputs
+    if op == "multiply" and a.const and not b.const:
+        a, b = b, a
+    if a.const or not b.const or b.value not in SCALE_CONSTANTS:
+        return None
+    if a.unit is None or unit_family(a.unit) == "pct":
+        raise CalcError("a scale constant needs an amount with a unit")
+    shown = fmt_number(a.value) if a.value >= 0 else f"({fmt_number(a.value)})"
+    if op == "divide":
+        return CalcResult(a.value / b.value, rescale_unit(a.unit, b.value),
+                          f"{shown} / {fmt_number(b.value)}")  # fmt: skip
+    return CalcResult(a.value * b.value, rescale_unit(a.unit, 1 / b.value),
+                      f"{shown} x {fmt_number(b.value)}")  # fmt: skip
 
 
 def calculate(op: str, inputs: Sequence[Quantity]) -> CalcResult:
@@ -77,8 +118,13 @@ def calculate(op: str, inputs: Sequence[Quantity]) -> CalcResult:
     shown = [fmt_number(q.value) if q.value >= 0 else f"({fmt_number(q.value)})" for q in inputs]
     if op in MANY_INPUTS and len(inputs) < 2:
         raise CalcError(f"{op} needs 2 or more inputs")
-    if op == "add":
+    scaled = _rescale(inputs, op)
+    if scaled is not None:
+        return scaled
+    if op in ("add", "average"):
         vals, unit = _amounts(inputs)
+        if op == "average":
+            return CalcResult(sum(vals) / len(vals), unit, f"({' + '.join(shown)}) / {len(vals)}")
         return CalcResult(sum(vals), unit, " + ".join(shown))
     if op == "multiply":
         with_unit = [q for q in inputs if _has_unit(q)]

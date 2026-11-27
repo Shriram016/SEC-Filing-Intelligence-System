@@ -104,3 +104,24 @@ def test_failure_tags() -> None:
 def test_hand_marked_answer_has_no_tag_yet() -> None:
     s = score(q(None, None), ans(None, None, "because ..."), None, [hit("A_10K", 5)])
     assert s.mark == Mark.HAND and s.tag is None and not s.evidence_seen
+
+
+@pytest.mark.parametrize(
+    ("gold", "unit", "got", "got_unit", "ok"),
+    [
+        (0.01, "ratio", 0.0123, "ratio", True),  # FinanceBench ROA rounded to 2 decimals
+        (2.8, "%", 2.82, "%", True),
+        (2.8, "%", 2.86, "%", False),
+        (1.5, "ratio", 1.54, "ratio", True),
+        (5.0, "ratio", 5.4, "ratio", False),  # whole number: 1% rule only
+        (2.8, "%", 0.028, "USD", False),  # percent vs amount never match
+        (1577.0, "USD million", 1577.4, "USD million", True),  # 1% rule
+    ],
+)
+def test_rounding_aware_number_match(gold: float, unit: str, got: float, got_unit: str,
+                                     ok: bool) -> None:  # fmt: skip
+    from filing_rag.evaluation.scoring import decimals, numbers_match, rounds_to_gold
+
+    assert decimals(0.01) == 2 and decimals(2.8) == 1 and decimals(1577.0) == 0
+    g, a = normalise(gold, unit), normalise(got, got_unit)
+    assert (numbers_match(g, a) or rounds_to_gold(gold, g, a)) is ok

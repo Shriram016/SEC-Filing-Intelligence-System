@@ -44,7 +44,7 @@ def cost_usd(input_tokens: int, output_tokens: int, price_in: float, price_out: 
 class AnthropicLLM:
     """Claude through the official SDK, with the JSON format enforced by the API.
 
-    `role` picks the model settings: "answer" (Sonnet) or "router" (Haiku).
+    `role` picks the model settings: "answer" (Sonnet), "router" (Haiku) or "judge" (Q115).
     """
 
     def __init__(
@@ -52,7 +52,7 @@ class AnthropicLLM:
         settings: Settings,
         allow_paid: bool = False,
         client: Any = None,
-        role: Literal["answer", "router"] = "answer",
+        role: Literal["answer", "router", "judge"] = "answer",
     ) -> None:
         if not allow_paid:
             raise PaidCallNotAllowedError(
@@ -72,6 +72,12 @@ class AnthropicLLM:
             self.price_out = settings.router_price_out_per_mtok
             self.thinking = settings.router_thinking
             self.effort = settings.router_effort
+        elif role == "judge":
+            self.model = settings.judge_model
+            self.price_in = settings.judge_price_in_per_mtok
+            self.price_out = settings.judge_price_out_per_mtok
+            self.thinking = None
+            self.effort = settings.judge_effort
         else:
             self.model = settings.answer_model
             self.price_in = settings.answer_price_in_per_mtok

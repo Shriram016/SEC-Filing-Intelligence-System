@@ -2,7 +2,10 @@
 
 No number reaches the user unless it passed the quote check or came from the calculator:
 - the model's sentence is used only when its placeholders all passed and it has no digits of
-  its own (years and dates allowed); otherwise code writes a plain sentence;
+  its own (years and dates allowed; Q116: also numbers printed in a passed quote, company names
+  and a standalone 0); otherwise code writes a plain sentence;
+- Q116: an answer with no claims, no calculations and no number is a `text` answer, marked as
+  not checked against a quote;
 - the period line comes from the chunk metadata, not from the model.
 """
 
@@ -15,7 +18,13 @@ from enum import StrEnum
 
 from filing_rag.baseline.pipeline import BaselineAnswer, Source
 from filing_rag.engine.answer import Calculation, WriterOutput
-from filing_rag.engine.calculator import CalcError, Quantity, calculate, fmt_number
+from filing_rag.engine.calculator import (
+    SCALE_CONSTANTS,
+    CalcError,
+    Quantity,
+    calculate,
+    fmt_number,
+)
 from filing_rag.engine.checks import Failure, check_claims
 from filing_rag.numbers import unit_family, unit_scale
 from filing_rag.search.searcher import Hit
@@ -38,6 +47,10 @@ class Status(StrEnum):
     ANSWER = "answer"
     PARTIAL = "partial"
     REFUSED = "refused"
+    TEXT = "text"  # Q116: an answer in words without a number; nothing to check against a quote
+
+
+TEXT_NOTE = "(Not checked against a filing quote.)"
 
 
 @dataclass
@@ -117,8 +130,10 @@ ALLOWED_CONSTANTS = frozenset({1.0, 2.0, 3.0, 4.0, 12.0, 100.0})  # Q113: counts
 
 
 def const_allowed(value: float, question: str) -> bool:
-    """Q113 guard: a fixed number from the small list, or one written in the question."""
-    if float(value) in ALLOWED_CONSTANTS:
+    """Q113 guard: a fixed number from the small list, or one written in the question.
+    Q116: also a scale constant (1,000 / 1,000,000 / 1,000,000,000); the calculator accepts it
+    only to change the scale of an amount."""
+    if float(value) in ALLOWED_CONSTANTS or float(value) in SCALE_CONSTANTS:
         return True
     return any(float(n.replace(",", "")) == float(value)
                for n in re.findall(r"\d[\d,]*\.?\d*", question))  # fmt: skip
@@ -173,13 +188,39 @@ _UNIT_NEXT_TO_PLACEHOLDER = re.compile(
 )
 
 
-def _sentence_safe(sentence: str) -> bool:
+_NUMBER_TOKEN_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
+_ZERO_RE = re.compile(r"(?<![\d.,])0(?:\.0+)?(?![\d]|[.,]\d)")  # Q116: a standalone 0 / 0%
+
+
+def _strip_number(text: str, token: str) -> str:
+    token = token.rstrip(",")
+    return re.sub(r"(?<![\d.,])" + re.escape(token) + r"(?![\d]|[.,]\d)", " ", text)
+
+
+def _sentence_safe(
+    sentence: str, quotes: list[str] | None = None, names: list[str] | None = None
+) -> bool:
+    """No digits outside placeholders, except years, dates, quarters, form names and (Q116)
+    numbers printed in a passed quote (`quotes`), company names (`names`, "3M") and a
+    standalone 0."""
     if _UNIT_NEXT_TO_PLACEHOLDER.search(sentence):
         return False
     rest = PLACEHOLDER_RE.sub(" ", sentence)
+    for name in names or []:
+        if re.search(r"\d", name):
+            rest = re.sub(re.escape(name), " ", rest, flags=re.IGNORECASE)
     for pat in _ALLOWED_NUMBERS:
         rest = pat.sub(" ", rest)
+    tokens = {t.rstrip(",") for q in quotes or [] for t in _NUMBER_TOKEN_RE.findall(q)}
+    for token in sorted(tokens, key=len, reverse=True):
+        rest = _strip_number(rest, token)
+    rest = _ZERO_RE.sub(" ", rest)
     return not re.search(r"\d", rest)
+
+
+def _company_names(hits: list[Hit]) -> list[str]:
+    names = {str(h.payload.get("company") or "") for h in hits}
+    return sorted((n for n in names if n), key=len, reverse=True)
 
 
 def _fill(sentence: str, items: dict[str, Item]) -> str:
@@ -232,6 +273,17 @@ def decide(out: WriterOutput, hits: list[Hit], question: str = "") -> CheckedAns
     """`question` feeds the fixed-number guard (Q113); without it only the small list passes."""
     items = _items(out, hits, question)
     passed = [i for i in items.values() if i.ok]
+    names = _company_names(hits)
+    sentence = out.answer.strip()
+    if (
+        out.found
+        and not items
+        and sentence
+        and not PLACEHOLDER_RE.search(sentence)
+        and _sentence_safe(sentence, None, names)
+    ):  # Q116: a text answer without a number ("not relevant for a bank", "none", "0")
+        return CheckedAnswer(Status.TEXT, f"{sentence} {TEXT_NOTE}", None, None, [],
+                             model_sentence=out.answer, sentence_used=True)  # fmt: skip
     if not out.found or not any(i.kind == "claim" for i in passed):
         reason = "I could not find this in the filings searched."
         if out.found and items:
@@ -256,7 +308,8 @@ def decide(out: WriterOutput, hits: list[Hit], question: str = "") -> CheckedAns
     sentence_used = False
     if main_ok and used_ok and not (main is None and failed):
         status = Status.ANSWER
-        if _sentence_safe(out.answer) and out.answer.strip():
+        quotes = [i.quote for i in passed if i.kind == "claim" and i.quote]
+        if _sentence_safe(out.answer, quotes, names) and out.answer.strip():
             text = _fill(out.answer.strip(), items)
             sentence_used = True
         else:

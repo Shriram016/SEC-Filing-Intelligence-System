@@ -160,15 +160,29 @@ def _checked_fields(c: Any) -> dict[str, Any]:
 
 
 def run(
-    questions: Sequence[DevQuestion], pipeline: AnswerPipeline, max_cost_usd: float
+    questions: Sequence[DevQuestion],
+    pipeline: AnswerPipeline,
+    max_cost_usd: float,
+    on_row: Callable[[dict[str, Any]], None] | None = None,
+    errors: list[str] | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
-    """Answer and score each question. Returns (rows, stopped_by_cost_limit)."""
+    """Answer and score each question. Returns (rows, stopped_by_cost_limit).
+
+    `on_row` gets each row as soon as it is done (the checkpoint file, Q115). An exception from
+    the pipeline (for example an API outage or the CLI usage limit) stops the run cleanly: the
+    rows so far are kept and the message goes into `errors`; `--resume` continues later."""
     rows: list[dict[str, Any]] = []
     total = 0.0
     for q in questions:
         if total > max_cost_usd:
             return rows, True
-        r = pipeline.answer(q.turns[-1])
+        try:
+            r = pipeline.answer(q.turns[-1])
+        except Exception as exc:  # noqa: BLE001 - stop cleanly, keep the rows so far
+            if errors is None:
+                raise
+            errors.append(f"{q.id}: {type(exc).__name__}: {exc}")
+            return rows, False
         total += r.cost_usd
         s = score(q, r.answer, r.error, r.hits)
         rows.append({
@@ -184,6 +198,8 @@ def run(
             "output_tokens": r.output_tokens, "cost_usd": round(r.cost_usd, 6),
             "latency_s": round(r.latency_s, 3),
         } | _routed_fields(r))  # fmt: skip
+        if on_row is not None:
+            on_row(rows[-1])
     return rows, total > max_cost_usd and len(rows) < len(questions)
 
 
@@ -306,9 +322,30 @@ def hand_marking(rows: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+CHECKPOINT = "partial.jsonl"
+
+
+def done_rows(folder: Path) -> list[dict[str, Any]]:
+    """Rows of a stopped run (checkpoint file) that finished without an error (Q115). A later
+    row of the same ID wins."""
+    path = folder / CHECKPOINT
+    if not path.exists():
+        return []
+    by_id: dict[str, dict[str, Any]] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            row = json.loads(line)
+            by_id[row["id"]] = row
+    return [r for r in by_id.values() if r.get("error") is None]
+
+
 def write_run(out_root: Path, rows: list[dict[str, Any]], meta: dict[str, Any]) -> Path:
     folder = out_root / str(meta["started"])
     folder.mkdir(parents=True, exist_ok=False)  # never overwrite an earlier run
+    return write_results(folder, rows, meta)
+
+
+def write_results(folder: Path, rows: list[dict[str, Any]], meta: dict[str, Any]) -> Path:
     (folder / "results.json").write_text(json.dumps({"meta": meta, "questions": rows}, indent=1),
                                          encoding="utf-8")  # fmt: skip
     (folder / "scorecard.md").write_text(scorecard(rows, meta), encoding="utf-8")
@@ -322,7 +359,7 @@ def main(argv: list[str] | None = None) -> int:
     from filing_rag.config import get_settings
     from filing_rag.evaluation.dev_set import validate_dev_set
     from filing_rag.ingest.embed import BgeEmbedder
-    from filing_rag.llm.client import AnthropicLLM
+    from filing_rag.llm.factory import make_llm
     from filing_rag.llm.fake import FakeLLM
     from filing_rag.search.searcher import Searcher
 
@@ -333,6 +370,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out-dir", type=Path, help="default: m1/baseline, or m2/smoke with router")
     ap.add_argument("--router", action="store_true", help="routed pipeline (M2)")
     ap.add_argument("--ids", help="comma-separated question IDs, for example dev_0001,dev_0041")
+    ap.add_argument(
+        "--resume", type=Path, help="a stopped run folder: skip finished questions, run the rest"
+    )
     ap.add_argument(
         "--dev-set",
         choices=["claude", "fb"],
@@ -433,7 +473,7 @@ def main(argv: list[str] | None = None) -> int:
         print("To run for real (paid), add --allow-paid (after approval).")
         return 0
 
-    llm = AnthropicLLM(s, allow_paid=True)
+    llm = make_llm(s, allow_paid=True)
     base_pipeline = BaselinePipeline(searcher, llm, s.baseline_top_k, s.answer_max_tokens)
     pipeline: AnswerPipeline = base_pipeline
     if catalog is not None:
@@ -441,7 +481,7 @@ def main(argv: list[str] | None = None) -> int:
         from filing_rag.router.router import Router
         from filing_rag.search.reranker import build_searcher
 
-        router_llm = AnthropicLLM(s, allow_paid=True, role="router")
+        router_llm = make_llm(s, allow_paid=True, role="router")
         router = Router(router_llm, catalog, s.router_max_tokens, s.router_year_rule)
         checked = CheckedAnswerer(llm, s.checked_max_tokens)
         routed_searcher = build_searcher(searcher, s.reranker_model, s.reranker_candidates,
@@ -451,19 +491,43 @@ def main(argv: list[str] | None = None) -> int:
             router, routed_searcher, checked, s.engine_top_k, s.table_parts_max_extra
         )
     max_cost = args.max_cost if args.max_cost is not None else s.baseline_max_cost_usd
-    started = datetime.now().strftime("%Y%m%d-%H%M%S")
-    rows, stopped = run(questions, pipeline, max_cost)
+    if args.resume is not None:
+        folder = args.resume
+        started = folder.name
+        before = done_rows(folder)
+    else:
+        started = datetime.now().strftime("%Y%m%d-%H%M%S")
+        folder = out_dir / started
+        folder.mkdir(parents=True, exist_ok=False)  # never overwrite an earlier run
+        before = []
+    done = {r["id"] for r in before}
+    todo = [q for q in questions if q.id not in done]
+    print(f"{len(done)} questions already done, {len(todo)} to run")
+
+    def checkpoint(row: dict[str, Any]) -> None:
+        with (folder / CHECKPOINT).open("a", encoding="utf-8") as f:
+            f.write(json.dumps(row) + "\n")
+
+    errors: list[str] = []
+    new_rows, stopped = run(todo, pipeline, max_cost, on_row=checkpoint, errors=errors)
+    order = {q.id: i for i, q in enumerate(questions)}
+    rows = sorted(before + new_rows, key=lambda r: order.get(r["id"], len(order)))
     meta = {"started": started, "dev_set": args.dev_set, "model": s.answer_model,
+            "llm_backend": s.llm_backend,
             "top_k": s.engine_top_k if args.router else s.baseline_top_k,
             "collection": s.qdrant_collection, "thinking": s.answer_thinking,
             "max_cost_usd": max_cost, "stopped_by_cost_limit": stopped,
+            "stopped_by_error": errors[0] if errors else None,
             "questions_run": len(rows), "questions_planned": len(questions)}  # fmt: skip
     if catalog is not None:
         meta |= {"router_model": s.router_model, "router_effort": s.router_effort,
                  "year_rule": s.router_year_rule, "reranker": s.reranker_model or None,
                  "reranker_candidates": s.reranker_candidates}  # fmt: skip
-    folder = write_run(out_dir, rows, meta)
+    write_results(folder, rows, meta)
     print(f"results: {folder}")
+    if errors:
+        print(f"STOPPED by an error: {errors[0]}")
+        print(f"Continue later with --resume {folder}")
     print(f"number answers correct: {_acc(rows)}; cost ${sum(r['cost_usd'] for r in rows):.4f}")
     return 0
 
