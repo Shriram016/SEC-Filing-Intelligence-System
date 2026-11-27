@@ -283,14 +283,56 @@ def test_parse_rejects_cut_off_and_refusal() -> None:
         parse_output(result(reply(), stop="refusal"), CATALOG.companies())
 
 
-def test_parse_removes_duplicate_steps() -> None:
+def test_parse_removes_only_exact_duplicate_steps() -> None:
+    """Q117: the same pair with another search text (another statement) is kept."""
     out = parse_output(
-        result(reply(steps=[step(), step(search="other text"), step(year=2021)])),
+        result(
+            reply(
+                steps=[
+                    step(),
+                    step(search="Apple  REVENUE 2022"),
+                    step(search="Apple inventories, balance sheet 2022"),
+                    step(year=2021),
+                ]
+            )
+        ),  # fmt: skip
         CATALOG.companies(),
     )
-    assert [s.pair for s in out.steps] == [("Apple", 2022), ("Apple", 2021)]
+    assert [s.pair for s in out.steps] == [("Apple", 2022), ("Apple", 2022), ("Apple", 2021)]
+    assert out.pairs == [("Apple", 2022), ("Apple", 2021)]
     assert out.companies == ["Apple"] and out.years == [2022, 2021]
     assert out.route == LLMRoute.ANSWER
+
+
+def test_two_statements_of_one_company_year_give_two_searches() -> None:
+    steps = [step(search="Apple cost of sales, income statement 2022"),
+             step(search="Apple inventories, balance sheet 2022")]  # fmt: skip
+    r, _ = router(reply(steps=steps))
+    d = r.decide("Apple inventory turnover 2022?")
+    assert d.route == Route.ANSWER and d.steps_dropped == 0
+    doc = ["APPLE_2022_10K"]
+    assert d.searches() == [("Apple cost of sales, income statement 2022", doc),
+                            ("Apple inventories, balance sheet 2022", doc)]  # fmt: skip
+
+
+def test_extra_statement_steps_over_four_are_dropped_and_counted() -> None:
+    """3 pairs + 3 extra statement steps: keep every pair's first step, then 1 extra."""
+    steps = []
+    for y in (2021, 2022, 2023):
+        steps += [step(year=y, search=f"income {y}"), step(year=y, search=f"balance {y}")]
+    r, _ = router(reply(steps=steps))
+    d = r.decide("Apple inventory turnover 2021-2023?")
+    assert d.route == Route.ANSWER and not d.too_many_steps
+    assert [s.search for s in d.steps] == ["income 2021", "balance 2021", "income 2022",
+                                           "income 2023"]  # fmt: skip
+    assert d.steps_dropped == 2
+
+
+def test_more_than_four_distinct_pairs_still_asks_to_narrow() -> None:
+    steps = [step(year=y) for y in (2019, 2020, 2021, 2022, 2023)]
+    r, _ = router(reply(steps=steps))
+    d = r.decide("Apple revenue 2019-2023 each year?")
+    assert d.route == Route.UNCLEAR and d.too_many_steps
 
 
 def test_cost_adds_up_over_retries() -> None:

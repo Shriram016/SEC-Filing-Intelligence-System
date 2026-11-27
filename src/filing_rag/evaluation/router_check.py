@@ -59,6 +59,7 @@ def check_one(
         "router_reason": d.output.reason if d.output else None,
         "doc_type": d.output.doc_type if d.output else None,
         "too_many_steps": d.too_many_steps,
+        "steps_dropped": d.steps_dropped,
         "standalone_question": d.output.standalone_question if d.output else None,
         "router_reply": d.calls[-1].text if d.calls else None,  # raw JSON, before code clean-up
         "steps": step_rows(d),

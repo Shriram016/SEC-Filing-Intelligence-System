@@ -122,7 +122,8 @@ def fmt_value(value: float, unit: str | None) -> str:
     num = fmt_number(round(abs(value), 2))
     scale = _SCALE_WORDS.get(unit_scale(unit))
     if family == "usd":
-        return f"{sign}${num}" + (f" {scale}" if scale else "")
+        per = unit.lower().partition(" per ")[2]  # Q118: "USD per share" -> "$25.1 per share"
+        return f"{sign}${num}" + (f" {scale}" if scale else "") + (f" per {per}" if per else "")
     return f"{sign}{num} {unit}"
 
 

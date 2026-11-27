@@ -4,6 +4,8 @@ Inputs are checked claims or earlier results, each a value with a unit, or fixed
 (Q113: `const=True`, no unit; the caller checks which constants are allowed). Amounts are
 converted to a common scale before add / subtract; a ratio or a change is scale-free. Inputs of
 different families (USD vs % vs count) are refused, and so is a division by zero.
+Q118: `divide` takes any two values (only a zero divisor is refused). Both go to full units first;
+the same family gives a plain ratio, different families give "A per B" ("USD per share").
 
 Q113 units: `multiply` takes at most one input with a unit and keeps it; `divide` by a fixed
 number keeps the unit of the first input; amount / amount is a plain ratio (no unit).
@@ -87,6 +89,17 @@ def rescale_unit(unit: str, factor: float) -> str:
     return f"{base} {word}" if unit_family(unit) == "usd" else f"{word} {base}"
 
 
+def _base_unit(unit: str | None) -> str:
+    """A unit without its scale word, singular: "USD million" -> "USD"; "shares thousand" ->
+    "share"; no unit -> "unit"."""
+    base = re.sub(r"\s+", " ", _SCALE_WORD_RE.sub("", unit or "")).strip()
+    if not base:
+        return "unit"
+    if unit_family(unit) == "count" and base.lower().endswith("s"):
+        base = base[:-1]
+    return base
+
+
 def _rescale(inputs: Sequence[Quantity], op: str) -> CalcResult | None:
     """Q116: an amount divided (or multiplied) by 1,000 / 1,000,000 / 1,000,000,000 is the same
     quantity in a new scale. None when this is not such a calculation."""
@@ -146,6 +159,13 @@ def calculate(op: str, inputs: Sequence[Quantity]) -> CalcResult:
     if op == "subtract":
         vals, unit = _amounts(inputs)
         return CalcResult(vals[0] - vals[1], unit, f"{shown[0]} - {shown[1]}")
+    if op == "divide":  # Q118: any two values, in full units
+        bv = b.value * unit_scale(b.unit)
+        if bv == 0:
+            raise CalcError("division by zero")
+        same = unit_family(a.unit) == unit_family(b.unit)
+        unit = None if same else f"{_base_unit(a.unit)} per {_base_unit(b.unit)}"
+        return CalcResult(a.value * unit_scale(a.unit) / bv, unit, f"{shown[0]} / {shown[1]}")
     family = _same_family(inputs)
     av, bv = (a.value, b.value) if family == "pct" else (
         a.value * unit_scale(a.unit), b.value * unit_scale(b.unit))  # fmt: skip
@@ -155,8 +175,6 @@ def calculate(op: str, inputs: Sequence[Quantity]) -> CalcResult:
         return CalcResult((bv - av) / abs(av) * 100, "%", f"({shown[1]} - {shown[0]}) / {shown[0]}")
     if bv == 0:
         raise CalcError("division by zero")
-    if op == "divide":
-        return CalcResult(av / bv, None, f"{shown[0]} / {shown[1]}")
     if op == "ratio_pct":
         return CalcResult(av / bv * 100, "%", f"{shown[0]} / {shown[1]} x 100")
     raise CalcError(f"unknown op: {op}")

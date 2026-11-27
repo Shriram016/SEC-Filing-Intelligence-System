@@ -78,14 +78,22 @@ class RouterOutput(BaseModel):
 
     @field_validator("steps")
     @classmethod
-    def _unique_pairs(cls, v: list[Step]) -> list[Step]:
-        seen: set[tuple[str | None, int | None]] = set()
+    def _unique_steps(cls, v: list[Step]) -> list[Step]:
+        """Q117: remove a step only when its pair AND its search text repeat; a second step
+        for the same company + year (another statement) is kept."""
+        seen: set[tuple[str | None, int | None, str]] = set()
         out: list[Step] = []
         for s in v:
-            if s.pair not in seen:
-                seen.add(s.pair)
+            key = (*s.pair, " ".join(s.search.lower().split()))
+            if key not in seen:
+                seen.add(key)
                 out.append(s)
         return out
+
+    @property
+    def pairs(self) -> list[tuple[str | None, int | None]]:
+        """The distinct (company, year) pairs of the steps, in order."""
+        return list(dict.fromkeys(s.pair for s in self.steps))
 
     @property
     def companies(self) -> list[str]:
@@ -187,6 +195,10 @@ RULES = """Fill the JSON fields:
     US filing uses for it (not abbreviations or analyst terms), the statement that holds it
     (income statement, balance sheet, cash flow statement) and the year (for example "Apple
     total net sales, income statement fiscal 2021").
+  When the answer needs items from two different statements of the same company and year
+  (for example cost of sales from the income statement and inventories from the balance
+  sheet), give one step per statement: the same company and year, each with its own search
+  text. At most 4 steps in total.
 - doc_type: only when the question names the filing type ("10-K", "10-Q", "8-K", "earnings
   release", "annual report"). Otherwise null. Do not guess it from the metric.
 - metric: the financial item asked about, in a few words (for example "revenue"), or null."""
@@ -250,6 +262,7 @@ class RouteDecision:
     calls: list[LLMResult] = field(default_factory=list)
     steps: list[PlannedStep] = field(default_factory=list)
     too_many_steps: bool = False
+    steps_dropped: int = 0  # Q117: extra statement steps over the step limit (logged)
 
     @property
     def search_question(self) -> str:
@@ -335,10 +348,24 @@ class Router:
         self.max_history_turns = max_history_turns
         self.max_steps = max_steps
 
-    def plan_steps(self, out: RouterOutput) -> list[PlannedStep]:
+    def fit_steps(self, steps: list[Step]) -> list[Step]:
+        """Q117: at most `max_steps` steps. The first step of each pair is always kept; extra
+        statement steps for a pair are kept in order while there is room."""
+        firsts: dict[tuple[str | None, int | None], Step] = {}
+        for s in steps:
+            firsts.setdefault(s.pair, s)
+        room = self.max_steps - len(firsts)
+        keep = set(map(id, firsts.values()))
+        for s in steps:
+            if id(s) not in keep and room > 0:
+                keep.add(id(s))
+                room -= 1
+        return [s for s in steps if id(s) in keep]
+
+    def plan_steps(self, out: RouterOutput, steps: list[Step] | None = None) -> list[PlannedStep]:
         """Document selection per step (code, no LLM)."""
         planned = []
-        for s in out.steps:
+        for s in out.steps if steps is None else steps:
             sel = self.catalog.select(
                 [s.company] if s.company else [],
                 [s.year] if s.year is not None else [],
@@ -353,10 +380,12 @@ class Router:
         if out.route != LLMRoute.ANSWER:
             decision.route = Route(out.route.value)
             return
-        if len(out.steps) > self.max_steps:
+        if len(out.pairs) > self.max_steps:  # Q117: distinct pairs, not steps
             decision.route, decision.too_many_steps = Route.UNCLEAR, True
             return
-        decision.steps = self.plan_steps(out)
+        kept = self.fit_steps(out.steps)
+        decision.steps_dropped = len(out.steps) - len(kept)
+        decision.steps = self.plan_steps(out, kept)
         decision.selection = combine([p.selection for p in decision.steps])
         covered = decision.selection.covered
         decision.route = Route.ANSWER if covered else Route.NOT_COVERED

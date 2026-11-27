@@ -130,6 +130,7 @@ def _routed_fields(r: BaselineResult) -> dict[str, Any]:
         "doc_names": d.doc_names,
         "steps": step_rows(d),
         "too_many_steps": d.too_many_steps,
+        "steps_dropped": d.steps_dropped,
         "missing": d.selection.missing if d.selection else [],
         "reply": r.reply,
         "router_llm_calls": len(r.router_calls),

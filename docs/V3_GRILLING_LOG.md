@@ -726,3 +726,18 @@ Also watch: the 361 PDFs are hosted on company sites (links can break) and Finan
 - **Note:** fb_00585 (Boeing tax rate) — our answer matches the 10-K table; the gold signs look reversed. Kept as a doubtful gold, no code change.
 - **Built (2026-11-27, free):** `engine/checks.py` (`value_in_quote`, year-row rule), `engine/calculator.py` (`average`, `SCALE_CONSTANTS`, `rescale_unit`), `engine/final.py` (`Status.TEXT` + `TEXT_NOTE`, sentence check with quote numbers / company names / 0), `engine/answer.py` (prompt: `found` for absent / not-applicable answers, `average` example, no scale change by the writer), `evaluation/scoring.py` (% vs ratio, outflow sign), API status `text`; `tests/unit/test_q116_fixes.py`; 458 tests. Free re-score of run 1 with the new scoring: code-marked 11 → 13/17 (fb_03029, fb_03473) → run 1 = 27/50. The other fixes need a new run.
 - **FB-dev run 2 (2026-11-27, CLI, $0):** 25 → **35/50**; code-marked 11 → 15/17; judge vs code 17/17; 13 gains (12 from Q116, 1 variance), 3 losses (writer error, writer reading of FY2023, search variance; none from Q116). All 4 `text` answers judged correct. `experiments/m3/fb_dev/RESULTS_run2_q116.md`.
+
+### Q117 (M3, 2026-11-27) — Two statements in one company-year (fix 5)
+- **Finding:** FB-dev run 1 and run 2: 3 questions fail because one step searches one statement and the answer needs a second statement of the same company + year (fb_00711 inventory, fb_03856 current liabilities, fb_02119 share count). Q114 rule 2 ("one step per statement") was never tested: `RouterOutput._unique_pairs` removed the second step.
+- **Answer (user: "agreed with proposed fix, start"):** steps keyed by (company, year, search text); prompt rule "one step per statement"; `unclear` only for more than 4 distinct pairs; at most 4 steps in total (extra statement steps dropped, logged as `steps_dropped`), so the writer never gets more chunks than today's maximum.
+- **Record:** `engine.md` §3.1, `router.md` §2.
+- **Built (2026-11-27, free):** `RouterOutput._unique_steps` (key = pair + search text), `RouterOutput.pairs`, `Router.fit_steps` (max 4 steps, first step per pair kept), `RouteDecision.steps_dropped` (runner, router check, API log), router prompt rule; 461 tests.
+- **Router check (CLI, $0):** route 50/50, documents 49/50, gold page 42/50 (40 before); 9 questions with 2 steps for one company-year; 0 dropped.
+- **FB-dev run 3 (CLI + judge, $0):** 35 → **40/50**, 5 gains, 0 losses; all gold pages in chunks 39 → 44/50. From Q117: fb_03856. fb_00711: both tables found, writer broke the calculation chain. fb_02119: calculator refuses USD / shares (per-share gap). `experiments/m3/fb_dev/RESULTS_run3_q117.md`.
+
+## Q118 — Simple divide (USD per share)
+
+- **Question:** the calculator refused USD / shares ("inputs of different kinds"), so fb_02119 (value per share) failed. Allow it?
+- **Answer (user, 2026-11-27):** "build a simpler version, divide num1 / num2, as long as it is not 0". No kind rule for `divide`.
+- **Rule:** both values to full units (scale words removed), then num1 / num2; zero divisor = error; unit = none for the same family, else "A per B" ("USD per share"). Other ops unchanged.
+- **Record:** `engine.md` §3.3; code `engine/calculator.py`, `engine/final.py` (`fmt_value` shows "per share"); tests `tests/unit/test_q118_divide.py`; 467 tests.
