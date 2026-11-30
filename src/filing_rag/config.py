@@ -68,6 +68,12 @@ class Settings(BaseSettings):
     judge_max_tokens: int = 1024
     judge_effort: str | None = "medium"
 
+    # RAGAS metrics (evaluation.md §4, Q119): judge model on the API, offline only.
+    ragas_model: str = "claude-haiku-5-5"
+    ragas_price_in_per_mtok: float = 0.10
+    ragas_price_out_per_mtok: float = 0.50
+    ragas_max_tokens: int = 4096  # the RAGAS default 1024 can cut structured output (NaN)
+
     # Model backend for the eval runners (Q115). "api" = AnthropicLLM (paid, the default and the
     # only backend of the API service and the final runs). "cli" = TEMPORARY, DEV ONLY: the local
     # `claude -p` on the user's Claude subscription, for repeated FB-dev runs at no API cost.

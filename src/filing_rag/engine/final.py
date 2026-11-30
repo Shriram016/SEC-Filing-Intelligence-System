@@ -1,9 +1,11 @@
 """Final rule (engine.md §3.6, Q107): checked claims + calculations → answer / partial / refuse.
 
-No number reaches the user unless it passed the quote check or came from the calculator:
-- the model's sentence is used only when its placeholders all passed and it has no digits of
-  its own (years and dates allowed; Q116: also numbers printed in a passed quote, company names
-  and a standalone 0); otherwise code writes a plain sentence;
+Q122 (user, 2026-11-30): the quote check and the sentence number check are deleted. Each claim
+is used as the writer gives it; its extract number gives the source page (no page when the number
+is out of range). Numbers in the sentence outside placeholders are only logged
+(`unchecked_numbers`). What still blocks: found = false, a failed calculation (calculator guards),
+and a unit next to a placeholder (the code writes a plain sentence instead).
+- the model's sentence fills its placeholders with the claim and calculator values;
 - Q116: an answer with no claims, no calculations and no number is a `text` answer, marked as
   not checked against a quote;
 - the period line comes from the chunk metadata, not from the model.
@@ -25,7 +27,6 @@ from filing_rag.engine.calculator import (
     calculate,
     fmt_number,
 )
-from filing_rag.engine.checks import Failure, check_claims
 from filing_rag.numbers import unit_family, unit_scale
 from filing_rag.search.searcher import Hit
 
@@ -41,6 +42,10 @@ _ALLOWED_NUMBERS = [
     re.compile(r"\b(10-K|10-Q|8-K)\b", re.IGNORECASE),
 ]
 _SCALE_WORDS = {1e3: "thousand", 1e6: "million", 1e9: "billion", 1e12: "trillion"}
+
+
+class Failure(StrEnum):
+    CALC_ERROR = "calc_error"
 
 
 class Status(StrEnum):
@@ -83,6 +88,8 @@ class CheckedAnswer:
     period: str = ""
     model_sentence: str = ""  # the writer's sentence with placeholders (for the logs)
     sentence_used: bool = False  # False: code wrote its own sentence (unsafe or failed)
+    unchecked_numbers: list[str] = field(default_factory=list)  # Q120: numbers in the sentence
+    # outside placeholders and quotes (logged only, Q122)
 
     @property
     def claims_total(self) -> int:
@@ -162,10 +169,9 @@ def _calc_inputs(
 
 def _items(out: WriterOutput, hits: list[Hit], question: str = "") -> dict[str, Item]:
     items: dict[str, Item] = {}
-    for chk in check_claims(out.claims, hits):
-        c = chk.claim
-        items[c.id] = Item(c.id, "claim", c.label, c.value, c.unit, chk.failure, None, chk.hit,
-                           c.quote)  # fmt: skip
+    for c in out.claims:
+        hit = hits[c.extract - 1] if 1 <= c.extract <= len(hits) else None  # the source page
+        items[c.id] = Item(c.id, "claim", c.label, c.value, c.unit, None, None, hit, c.quote)
     for k in out.calculations:
         quantities, why = _calc_inputs(k, items, question)
         if quantities is None:
@@ -198,14 +204,12 @@ def _strip_number(text: str, token: str) -> str:
     return re.sub(r"(?<![\d.,])" + re.escape(token) + r"(?![\d]|[.,]\d)", " ", text)
 
 
-def _sentence_safe(
+def unchecked_numbers(
     sentence: str, quotes: list[str] | None = None, names: list[str] | None = None
-) -> bool:
-    """No digits outside placeholders, except years, dates, quarters, form names and (Q116)
-    numbers printed in a passed quote (`quotes`), company names (`names`, "3M") and a
+) -> list[str]:
+    """Numbers in the sentence outside placeholders, except years, dates, quarters, form names,
+    (Q116) numbers printed in a passed quote (`quotes`), company names (`names`, "3M") and a
     standalone 0."""
-    if _UNIT_NEXT_TO_PLACEHOLDER.search(sentence):
-        return False
     rest = PLACEHOLDER_RE.sub(" ", sentence)
     for name in names or []:
         if re.search(r"\d", name):
@@ -216,7 +220,12 @@ def _sentence_safe(
     for token in sorted(tokens, key=len, reverse=True):
         rest = _strip_number(rest, token)
     rest = _ZERO_RE.sub(" ", rest)
-    return not re.search(r"\d", rest)
+    return _NUMBER_TOKEN_RE.findall(rest)
+
+
+def _sentence_safe(sentence: str) -> bool:
+    """No unit next to a placeholder ("{c1} million" would print the scale twice)."""
+    return not _UNIT_NEXT_TO_PLACEHOLDER.search(sentence)
 
 
 def _company_names(hits: list[Hit]) -> list[str]:
@@ -281,10 +290,12 @@ def decide(out: WriterOutput, hits: list[Hit], question: str = "") -> CheckedAns
         and not items
         and sentence
         and not PLACEHOLDER_RE.search(sentence)
-        and _sentence_safe(sentence, None, names)
+        and _sentence_safe(sentence)
     ):  # Q116: a text answer without a number ("not relevant for a bank", "none", "0")
+        loose = unchecked_numbers(sentence, None, names)
         return CheckedAnswer(Status.TEXT, f"{sentence} {TEXT_NOTE}", None, None, [],
-                             model_sentence=out.answer, sentence_used=True)  # fmt: skip
+                             model_sentence=out.answer, sentence_used=True,
+                             unchecked_numbers=loose)  # fmt: skip
     if not out.found or not any(i.kind == "claim" for i in passed):
         reason = "I could not find this in the filings searched."
         if out.found and items:
@@ -309,8 +320,7 @@ def decide(out: WriterOutput, hits: list[Hit], question: str = "") -> CheckedAns
     sentence_used = False
     if main_ok and used_ok and not (main is None and failed):
         status = Status.ANSWER
-        quotes = [i.quote for i in passed if i.kind == "claim" and i.quote]
-        if _sentence_safe(out.answer, quotes, names) and out.answer.strip():
+        if _sentence_safe(out.answer) and out.answer.strip():
             text = _fill(out.answer.strip(), items)
             sentence_used = True
         else:
@@ -348,5 +358,8 @@ def decide(out: WriterOutput, hits: list[Hit], question: str = "") -> CheckedAns
                 sources.append(s)
     main_value = main.value if main is not None and main.ok else None
     main_unit = main.unit if main_value is not None and main is not None else None
+    quotes = [i.quote for i in passed if i.kind == "claim" and i.quote]
+    loose = unchecked_numbers(out.answer, quotes, names)
     return CheckedAnswer(status, text, main_value, main_unit, list(items.values()), sources, period,
-                         model_sentence=out.answer, sentence_used=sentence_used)  # fmt: skip
+                         model_sentence=out.answer, sentence_used=sentence_used,
+                         unchecked_numbers=loose)  # fmt: skip

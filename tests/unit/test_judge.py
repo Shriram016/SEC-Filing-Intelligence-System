@@ -82,6 +82,8 @@ def test_report_counts_scores_and_judge_code_agreement() -> None:
     text = report(rows, judged)
     assert "**Correct: 2/2**" in text
     assert "agree 0/1" in text and "| fb_metrics | 1/1 |" in text
+    by_reasoning = report(rows, judged, {"fb_1": "logical", "fb_2": "numerical"})
+    assert "| logical | 1/1 |" in by_reasoning and "| numerical | 1/1 |" in by_reasoning
 
 
 def test_main_dry_run_makes_no_call_and_resume_skips_judged(tmp_path: Path,
@@ -91,5 +93,8 @@ def test_main_dry_run_makes_no_call_and_resume_skips_judged(tmp_path: Path,
     (tmp_path / JUDGE_FILE).write_text(json.dumps({"id": "fb_1", "verdict": "correct",
                                                    "reason": "x"}) + "\n")  # fmt: skip
     monkeypatch.setattr("filing_rag.evaluation.fb_dev.load_fb_dev_questions", lambda s: [])
+    monkeypatch.setattr("filing_rag.evaluation.fb_dev.reasoning_by_id",
+                        lambda s: {"fb_1": "logical"})  # fmt: skip
     assert main(["--run", str(tmp_path)]) == 0
+    assert "| logical | 1/1 |" in (tmp_path / "judge.md").read_text()  # report rebuilt free
     assert set(load_judged(tmp_path)) == {"fb_1"}

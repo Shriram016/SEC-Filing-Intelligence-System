@@ -14,7 +14,7 @@ The engine is a **self-contained library**. It has no web or UI code, so it can 
 
 ```
 router output (with steps) → for each step: catalog → filtered search → merge chunks
-              → answer writer (JSON, with calculations) → claim + quote check (code) → answer / partial answer / refuse
+              → answer writer (JSON, with calculations) → claims with source pages (code, no quote check since Q122) → answer / partial answer / refuse
 ```
 
 ## 3. Parts
@@ -56,7 +56,8 @@ router output (with steps) → for each step: catalog → filtered search → me
 - Answers show the period: code adds the company, document type and period end from the chunk metadata of the checked claims, not from the LLM. Q25.
 - Broken JSON (invalid, missing field, cut off): retry once, then a clear error. Log every retry; track the structure-valid rate. Q32.
 
-### 3.5 Claim + quote check (code)
+### 3.5 Claim + quote check (code) — DELETED in Q122
+- **Q122 (2026-11-30, user): the quote check is deleted** (`engine/checks.py` removed). Each claim is used as the writer gives it; its extract number gives the source page (no page when out of range). Measured reason (Q121 run 6): the check failed 3 claims, all 3 numbers correct; in all dev runs it never caught a proven wrong number, and it cost good answers (run 1: about 10, run 5: 2). The rules below are history.
 - Quote must exist in the cited extract. Allowed differences: whitespace (aligned table columns), case, curly quotes, dashes, non-breaking spaces. A quote needs at least 3 words, one with letters (a bare number proves nothing).
 - The claim value must appear in the quote as printed ("1,788", "(1,788)" for a negative, decimals, "1.8 billion").
 - A calculation passes only when all its inputs passed and the calculator accepts it.
@@ -71,6 +72,8 @@ router output (with steps) → for each step: catalog → filtered search → me
 - **Q116 (2026-11-27, FB-dev run 1: 10 of 25 failures were good answers removed by the checks):**
   - **Text answer** (new status `text`): `found` true, no claims and no calculations, and a sentence with no placeholders that passes the sentence check → the sentence is the answer, with the note "(Not checked against a filing quote.)". For answers such as "gross margin is not relevant for a bank", "no acquisitions", "not reported, so 0". The writer prompt says that `found` is true when the answer is that something is absent or does not apply. Risk: the sentence has no quote check; it can hold no number except the ones below.
   - **Sentence check:** digits outside placeholders are allowed when they are (a) a number printed in a passed claim quote ("1.500% Notes due 2026"), (b) part of a company name of the extracts ("3M"), or (c) a standalone 0 or 0%. Years, dates, quarters and form names stay allowed.
+- **Q120 (2026-11-29, user): the unchecked-number rule is OFF (measurement).** One unchecked number replaced the whole sentence with a short code line, and that lost good answers (fb_00685 "Yes, fairly stable", fb_01930 "about 0%"). Now the sentence is used even with numbers outside placeholders (`SENTENCE_NUMBER_CHECK = False` in `final.py`); the numbers are logged per answer (`unchecked_numbers`, run rows). The unit-next-to-placeholder rule stays (format, not a check). Run 4 measured from the saved replies: 6/50 sentences had own numbers, all from the question or the extracts (20% threshold, 53%, $2,658 million, 3%), one an own subtraction (0.4 points); none invented. Decide on a rule after more runs.
+- **Q121 (2026-11-29, user): the quote check is OFF (measurement).** A failed quote check (`bad_extract`, `quote_too_short`, `quote_not_found`, `value_not_in_quote`) no longer blocks: it is logged in `Item.unverified` and the claim is used. Reason: in the dev runs it threw away good facts (run 5: 2 of 115 claims, both correct numbers) and never caught a proven invented number. The source page link stays. Decide on deletion after the measurement run. **Run 6 result + Q122:** 3 logged failures, all correct numbers → the quote check and the sentence number check are deleted (`QUOTE_CHECK`, `SENTENCE_NUMBER_CHECK` removed). Numbers in the sentence are still logged (`unchecked_numbers`). Still blocking: `found = false`, calculator guards, unit next to a placeholder.
 - The plain-RAG baseline keeps its old answer format (frozen for the comparison).
 
 ## 4. Multi-turn chat
@@ -92,7 +95,7 @@ One swappable model layer: a model change is a config change. Q35, ADR-0005.
 - Conflict flagging: **not in v1**. Add it only if real conflicts are found in the data (M8). Q15.
 
 ## 7. Tests
-- Unit: calculator, quote checker, JSON validator, final rule, plan step runner (fake LLM).
+- Unit: calculator, JSON validator, final rule, plan step runner (fake LLM).
 - Router check (paid, router calls only): route, steps vs `gold_steps`, document coverage, gold page per step.
 - Integration: fake LLM with recorded replies + a real local store.
 - Dev evals: accuracy per question type, claim-check failure rate, structure-valid rate.

@@ -44,7 +44,7 @@ Keycloak ◄──┤                      API service (FastAPI, SSE, rate limit
             │                       Answering engine (library)                             │
             │   Router + plan steps (Haiku) → coverage check (catalog) → for each step:    │
             │   search (vectors + filters) → merge chunks → calculator (code)              │
-            │   → answer writer (JSON, Sonnet) → claim + quote check (code) → final rule   │
+            │   → answer writer (JSON, Sonnet) → claims + calculator (code) → final rule    │
             │                                     │                                        │
             │        Vector store + database (chunks, catalog, chats, logs)                │
             └──────────────────────────────────────────────────────────────────────────────┘

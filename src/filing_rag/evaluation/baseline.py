@@ -116,7 +116,8 @@ def estimate(
 
 def _hit_row(h: Any) -> dict[str, Any]:
     return {"doc_name": h.doc_name, "page": h.page, "page_end": h.page_end,
-            "score": round(h.score, 4), "is_table": h.payload.get("is_table")}  # fmt: skip
+            "score": round(h.score, 4), "is_table": h.payload.get("is_table"),
+            "text": h.payload.get("text")}  # Q119: RAGAS reads the extract text  # fmt: skip
 
 
 def _routed_fields(r: BaselineResult) -> dict[str, Any]:
@@ -154,9 +155,10 @@ def _checked_fields(c: Any) -> dict[str, Any]:
         "check_failures": c.failures,
         "model_sentence": c.model_sentence,
         "sentence_used": c.sentence_used,
+        "unchecked_numbers": c.unchecked_numbers,  # Q120
         "items": [{"id": i.id, "kind": i.kind, "label": i.label, "value": i.value,
                    "unit": i.unit, "failure": str(i.failure) if i.failure else None,
-                   "detail": i.detail} for i in c.items],
+                   "quote": i.quote, "detail": i.detail} for i in c.items],
     }  # fmt: skip
 
 

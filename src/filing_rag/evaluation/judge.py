@@ -136,7 +136,8 @@ def load_judged(folder: Path) -> dict[str, dict[str, Any]]:
     return out
 
 
-def report(rows: list[dict[str, Any]], judged: dict[str, dict[str, Any]]) -> str:
+def report(rows: list[dict[str, Any]], judged: dict[str, dict[str, Any]],
+           reasoning: dict[str, str] | None = None) -> str:  # fmt: skip
     """Scores by category, judge vs code on code-marked rows, verdict counts. IDs and labels
     only (the folder is gitignored, but the report keeps no FinanceBench text anyway)."""
     n = len(rows)
@@ -151,6 +152,13 @@ def report(rows: list[dict[str, Any]], judged: dict[str, dict[str, Any]]) -> str
         cats.setdefault(str(r.get("category")), []).append(r["id"])
     for c, ids in sorted(cats.items()):
         lines.append(f"| {c} | {sum(marks[i] == 'correct' for i in ids)}/{len(ids)} |")
+    if reasoning:  # Q119: also by FinanceBench question reasoning
+        lines += ["", "| Reasoning | Correct |", "|---|---|"]
+        groups: dict[str, list[str]] = {}
+        for r in rows:
+            groups.setdefault(reasoning.get(r["id"], "unlabelled"), []).append(r["id"])
+        for g, ids in sorted(groups.items()):
+            lines.append(f"| {g} | {sum(marks[i] == 'correct' for i in ids)}/{len(ids)} |")
     coded = [r for r in rows if r.get("gold_value") is not None and r["id"] in judged]
     agree = sum((judged[r["id"]]["verdict"] == "correct") == (r.get("mark") == "correct")
                 for r in coded)  # fmt: skip
@@ -168,7 +176,7 @@ def report(rows: list[dict[str, Any]], judged: dict[str, dict[str, Any]]) -> str
 
 def main(argv: list[str] | None = None) -> int:
     from filing_rag.config import get_settings
-    from filing_rag.evaluation.fb_dev import load_fb_dev_questions
+    from filing_rag.evaluation.fb_dev import load_fb_dev_questions, reasoning_by_id
     from filing_rag.llm.factory import make_llm
 
     ap = argparse.ArgumentParser(prog="filing_rag.evaluation.judge")
@@ -184,6 +192,10 @@ def main(argv: list[str] | None = None) -> int:
     if not args.allow_paid:
         print("DRY RUN - no model call. Add --allow-paid to judge "
               f"(backend {s.llm_backend}, model {s.judge_model}).")  # fmt: skip
+        if judged:  # rebuild the report from the saved verdicts (free)
+            (args.run / JUDGE_REPORT).write_text(report(rows, judged, reasoning_by_id(s)),
+                                                 encoding="utf-8")  # fmt: skip
+            print(f"report rebuilt: {args.run / JUDGE_REPORT}")
         return 0
     llm = make_llm(s, allow_paid=True, role="judge")
     for r in todo:
@@ -196,7 +208,8 @@ def main(argv: list[str] | None = None) -> int:
             f.write(json.dumps(j) + "\n")
         judged[j["id"]] = j
         print(r["id"], j["verdict"], flush=True)
-    (args.run / JUDGE_REPORT).write_text(report(rows, judged), encoding="utf-8")
+    md = report(rows, judged, reasoning_by_id(s))
+    (args.run / JUDGE_REPORT).write_text(md, encoding="utf-8")
     print(f"report: {args.run / JUDGE_REPORT}")
     return 0
 

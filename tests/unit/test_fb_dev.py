@@ -79,3 +79,14 @@ def test_load_reads_only_the_fb_dev_file(settings: Settings) -> None:
     (settings.eval_dir / SPLIT_NAME).write_text(json.dumps(split), encoding="utf-8")
     qs = load_fb_dev_questions(settings)
     assert [q.id for q in qs] == ["fb_00001", "fb_00002"]
+
+
+def test_reasoning_group_merges_the_financebench_labels() -> None:
+    from filing_rag.evaluation.fb_dev import reasoning_group
+
+    assert reasoning_group("Numerical reasoning") == "numerical"
+    assert reasoning_group("Numerical reasoning OR Logical reasoning") == "logical"
+    assert reasoning_group("Logical reasoning (based on numerical reasoning)") == "logical"
+    assert reasoning_group("Numerical reasoning OR information extraction") == "numerical"
+    assert reasoning_group("Information extraction") == "extraction"
+    assert reasoning_group(None) == "unlabelled"

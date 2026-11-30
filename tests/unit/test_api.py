@@ -114,11 +114,11 @@ def test_answer_stream_progress_then_checked_answer_then_done() -> None:
     assert done["request_id"] == resp.headers["x-request-id"] and done["cost_usd"] > 0
 
 
-def test_a_failed_quote_check_is_a_refused_answer_without_citations() -> None:
+def test_a_claim_is_shown_as_given_with_its_citation() -> None:  # Q122: no quote check
     with client(pipeline(writer=writer_reply("Total net sales 999,999", 999999))) as c:
         ev = events(ask(c))
     ans = dict(ev)["answer"]
-    assert ans["status"] == "refused" and ans["citations"] == [] and "999" not in ans["text"]
+    assert ans["status"] == "answer" and len(ans["citations"]) == 1 and "999,999" in ans["text"]
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,6 @@
 # ADR-0003 — Code does the maths and checks the quotes
 
-**Status:** accepted (2026-11-18). **Source:** grilling log Q29, Q30, Q31, Q32.
+**Status:** accepted (2026-11-18); **part 3 (quote check) superseded 2026-11-30 (Q122)**. **Source:** grilling log Q29, Q30, Q31, Q32.
 
 ## Context
 LLMs make arithmetic errors and sometimes cite sources that do not say what is claimed. In finance, a wrong number that looks cited is worse than no answer.
@@ -19,3 +19,6 @@ More prompt and schema work; some correct but badly quoted claims are removed. T
 
 ## Rejected
 Free prose with [N] markers checked by an AI judge; sources listed only (V2); LLM arithmetic.
+
+## Amendment (2026-11-30, Q122)
+Part 3 is withdrawn. On the FB-dev set the quote check never caught a proven wrong number, but it removed correct claims (badly quoted rows, a quote without its number, PDF text that differs from the quote). Measure run (Q121): 3 failures, all correct numbers. The calculator (part 1), the JSON claims with an extract number for the source page (part 2) and the JSON retry (part 4) stay. Risk accepted: a wrong number from the writer reaches the user with a source page; the judge and the Correct metric measure this offline.

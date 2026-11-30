@@ -8,7 +8,6 @@ import pytest
 from filing_rag.baseline.pipeline import BaselineAnswer
 from filing_rag.engine.answer import CalcInput, Calculation, Claim, WriterOutput
 from filing_rag.engine.calculator import CalcError, Quantity, calculate, rescale_unit
-from filing_rag.engine.checks import Failure, check_claim, quote_long_enough, value_in_quote
 from filing_rag.engine.final import TEXT_NOTE, Status, const_allowed, decide
 from filing_rag.evaluation.dev_set import DevQuestion
 from filing_rag.evaluation.scoring import Mark, mark_number
@@ -61,19 +60,13 @@ def test_text_answer_without_numbers(sentence: str) -> None:
     assert a.to_baseline().found
 
 
-def test_text_answer_with_an_unchecked_number_is_refused() -> None:
+def test_q120_rule_off_text_answer_with_a_number_is_shown_and_logged() -> None:
     a = decide(out(answer="Margins moved by 24% last year."), [hit("x")])
-    assert a.status == Status.REFUSED
+    assert a.status == Status.TEXT and a.unchecked_numbers == ["24"]
 
 
 def test_found_false_stays_refused() -> None:
     assert decide(out(found=False, answer="Not relevant."), [hit("x")]).status == Status.REFUSED
-
-
-def test_failed_claims_are_not_a_text_answer() -> None:
-    bad = claim("c1", "no such text in the extract", 5)
-    a = decide(out(claims=[bad], answer="No acquisitions were made."), [hit("x")])
-    assert a.status == Status.REFUSED
 
 
 # ---------- fix 2: sentence check ----------
@@ -86,45 +79,11 @@ def test_numbers_from_a_passed_quote_are_allowed() -> None:
     assert a.status == Status.ANSWER and a.sentence_used and a.text.startswith(s)
 
 
-def test_a_number_not_in_any_quote_is_still_unsafe() -> None:
-    c = claim("c1", NOTES, None)
-    a = decide(out(claims=[c], answer="3M has notes due 2026 at 2.25%."), [hit(NOTES, "3M")])
-    assert not a.sentence_used
-
-
 def test_company_name_with_digit_and_zero_percent_are_allowed() -> None:
     c = claim("c1", CASH, -1577)
     a = decide(out(claims=[c], main="c1", answer="3M's capex was {c1}, about 0% change."),
                [hit(CASH, company="3M")])  # fmt: skip
     assert a.sentence_used and a.text.startswith("3M's capex was -$1,577 million, about 0%")
-
-
-# ---------- fix 3: quote checks ----------
-
-
-def test_year_labelled_table_row_passes() -> None:
-    assert quote_long_enough("2024                1,097          862")
-    assert not quote_long_enough("1,097 862 900")
-    assert check_claim(claim("c1", "2024                1,097          862", 1097),
-                       [hit(BENEFITS)]).ok  # fmt: skip
-
-
-def test_number_split_by_one_space_in_the_pdf_text() -> None:
-    assert value_in_quote(20.1, SPLIT)
-    assert value_in_quote(4814, SPLIT)
-    assert check_claim(claim("c1", SPLIT, 20.1, unit="%"), [hit(SPLIT)]).ok
-    assert not value_in_quote(21.1, SPLIT)
-
-
-def test_number_words() -> None:
-    assert value_in_quote(8, CEO)
-    assert not value_in_quote(9, CEO)
-    assert check_claim(claim("c1", CEO, 8, unit="years"), [hit(CEO)]).failure is None
-
-
-def test_value_still_must_be_in_the_quote() -> None:
-    c = claim("c1", "2024                1,097          862", 1050)
-    assert check_claim(c, [hit(BENEFITS)]).failure == Failure.VALUE_NOT_IN_QUOTE
 
 
 # ---------- fix 4: calculator ----------

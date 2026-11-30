@@ -741,3 +741,34 @@ Also watch: the 361 PDFs are hosted on company sites (links can break) and Finan
 - **Answer (user, 2026-11-27):** "build a simpler version, divide num1 / num2, as long as it is not 0". No kind rule for `divide`.
 - **Rule:** both values to full units (scale words removed), then num1 / num2; zero divisor = error; unit = none for the same family, else "A per B" ("USD per share"). Other ops unchanged.
 - **Record:** `engine.md` §3.3; code `engine/calculator.py`, `engine/final.py` (`fmt_value` shows "per share"); tests `tests/unit/test_q118_divide.py`; 467 tests.
+
+## Q119 — RAGAS metrics for the dev and test sets
+
+- **Question:** which evaluation metrics do we report per question, and do we use RAGAS?
+- **Answer (user, 2026-11-28/29):** 5 metrics: Correct (code number match, else the judge) + the 4 classic RAGAS metrics (faithfulness, answer relevancy, context precision, context recall). Only for FB-dev and the closed 100; no online or CI use. Option A: the RAGAS library (not own code), Haiku judge on the API (~$0.30 per 50, not measured).
+- **Rejected:** own code for the 4 metrics ($0 on the CLI, but not the official metrics); RAGAS online sampling and CI gates (user: not needed).
+- **Record:** `evaluation.md` §4; research `docs/research/ragas_production.md`.
+- **Smoke (2026-11-29, $0.026, 2 questions):** no NaN; cost $0.013/question (about 2× the estimate). Faithfulness low (0.46 on a correct answer): calculated numbers, system lines and general knowledge count as unsupported. **Fix 1 built:** system lines removed before scoring. Fix 2 (calculator results as extra context) rejected by the user: it would bend the standard metric.
+
+## Q120 — Unchecked numbers in the writer's sentence
+
+- **Question:** the sentence check replaced the whole answer sentence when it held one number outside the placeholders. Keep it?
+- **Answer (user, 2026-11-29):** "comment that check altogether, lets see first if LLM invents its own number". Rule off (`SENTENCE_NUMBER_CHECK = False`), numbers logged as `unchecked_numbers`. Rejected for now: drop only the bad sentence (my recommendation) — decide after measurement.
+- **First measurement (run 4 replies, free):** 6/50 sentences with own numbers; all found in the question or the extracts; one own subtraction; none invented. The rule had dropped all 6 sentences.
+- **Record:** `engine.md` §3.6; tests updated (both rule states); 481 tests.
+- **Run 5 (2026-11-29, CLI $0, `runs/20261129-114331`):** 39/50 (run 4: 36). fb_00685 and fb_01930 rescued by Q120. 5 answers had own numbers; all 5 judged correct, none invented.
+
+## Q121 — Quote check in measure mode
+
+- **Question:** the quote check threw away good facts (run 5: fb_03882 quote without the number, fb_04254 D&A quote not found; run 1: about 10). We have no proven case where it caught an invented number. Delete it?
+- **Answer (user, 2026-11-29):** "I feel this check is completely useless". Agreed plan: switch it off and log first (same as Q120), then decide on deletion.
+- **Rule:** `QUOTE_CHECK = False` in `engine/final.py`. A failed check is saved in `Item.unverified` (run rows: `unverified` counts + per-item `unverified` and `quote`) and the claim is used as if it passed. The source page link stays. The calculator guards and the found = false refusal stay.
+- **Record:** `engine.md` §3.6; tests `tests/unit/test_q121_quote_check_off.py`; `tests/unit/conftest.py` keeps the older tests on the blocking rule; 484 tests.
+- **Run 6 (2026-11-29, CLI $0, `runs/20261129-124339`):** 39/50 (same as run 5). The check failed 3 claims (fb_03882 1,615.9, fb_01964 110,239, fb_01077 0 from a "–"): all 3 numbers correct. fb_03882 and fb_04254 now correct; 3 losses from writer variation (fb_01077, fb_02119, fb_06741).
+
+## Q122 — Delete the quote check and the sentence number check
+
+- **Question:** run 6 showed the quote check caught no wrong number. Delete it (and the sentence check)?
+- **Answer (user, 2026-11-30):** "Delete the quote check (and the sentence check) — lets do this first".
+- **Rule:** `engine/checks.py` deleted; `QUOTE_CHECK` and `SENTENCE_NUMBER_CHECK` removed from `engine/final.py`. A claim's extract number still gives the source page. `unchecked_numbers` stays as a log field. Still blocking: `found = false`, calculator guards (fixed numbers, units, zero), unit next to a placeholder (format).
+- **Record:** `engine.md` §3.5/§3.6, `V3_DESIGN.md`, ADR-0003 amendment; tests updated; 464 tests.

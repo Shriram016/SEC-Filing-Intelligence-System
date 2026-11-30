@@ -7,6 +7,8 @@ into git (licence: do not redistribute).
 - ID `fb_<5 digits>` from `financebench_id`; category = the FinanceBench question type.
 - Evidence pages: FinanceBench `evidence_page_num` is a 0-based page index (checked on all 62
   FB-dev evidence pages, `experiments/m3/fb_dev/page_base.py`), so the viewer page is num + 1.
+- Reasoning group (Q119 reports): FinanceBench `question_reasoning` merged into 4 groups
+  (`reasoning_group`); the novel questions have no label.
 - `gold_value` / `gold_unit` only when the gold answer is one plain number (most metrics
   questions); every other answer is marked by the judge or by hand.
 """
@@ -85,3 +87,25 @@ def to_dev_question(row: dict[str, Any]) -> DevQuestion:
 def load_fb_dev_questions(settings: Settings) -> list[DevQuestion]:
     """The 50 FB-dev questions in the dev format, sorted by ID."""
     return sorted((to_dev_question(r) for r in load_fb_dev(settings)), key=lambda q: q.id)
+
+
+REASONING_GROUPS = ("numerical", "logical", "extraction", "unlabelled")
+
+
+def reasoning_group(label: str | None) -> str:
+    """FinanceBench `question_reasoning` in 4 groups. A label with "logical" (also a mixed one,
+    for example "Numerical reasoning OR Logical reasoning") is logical; one with "numerical" is
+    numerical; "Information extraction" is extraction; no label (all novel questions) is
+    unlabelled."""
+    if not label:
+        return "unlabelled"
+    low = label.lower()
+    if "logical" in low:
+        return "logical"
+    return "numerical" if "numerical" in low else "extraction"
+
+
+def reasoning_by_id(settings: Settings) -> dict[str, str]:
+    """Question ID -> reasoning group, for the run reports."""
+    return {fb_id(str(r["financebench_id"])): reasoning_group(r.get("question_reasoning"))
+            for r in load_fb_dev(settings)}  # fmt: skip

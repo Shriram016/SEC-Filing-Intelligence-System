@@ -323,7 +323,7 @@ class RevenueSearcher(RecordingSearcher):
     ("reply", "status", "mark"),
     [
         (checked_reply(), "answer", "correct"),
-        (checked_reply(value=120, quote="Revenue 120 for the year"), "refused", "wrong"),
+        (checked_reply(value=120, quote="Revenue 120 for the year"), "answer", "wrong"),
     ],
 )
 def test_checked_answer_runs_end_to_end(reply: str, status: str, mark: str) -> None:
@@ -337,13 +337,10 @@ def test_checked_answer_runs_end_to_end(reply: str, status: str, mark: str) -> N
     rows, _ = run([question("dev_0001")], pipe, max_cost_usd=1.0)
     row = rows[0]
     assert row["status"] == status and row["mark"] == mark
-    assert row["claims_total"] == 1 and row["claims_passed"] == (1 if status == "answer" else 0)
-    if status == "answer":
-        assert row["answer"]["answer"].startswith("Apple's revenue was $100 million in FY2022.")
-        assert row["sources_ok"]
-    else:
-        assert row["check_failures"] == {"quote_not_found": 1}
-        assert "120" not in row["answer"]["answer"]
+    assert row["claims_total"] == 1 and row["claims_passed"] == 1  # Q122: no quote check
+    shown = "$100 million" if mark == "correct" else "$120 million"
+    assert row["answer"]["answer"].startswith(f"Apple's revenue was {shown} in FY2022.")
+    assert row["sources_ok"] and row["check_failures"] == {}
     meta = {"started": "x", "model": "fake", "top_k": 5, "collection": "c",
             "stopped_by_cost_limit": False, "router_model": "fake", "year_rule": "A"}  # fmt: skip
     card = scorecard(rows, meta)
