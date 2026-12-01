@@ -10,11 +10,13 @@ the final text (`final.py`).
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from filing_rag.llm.client import LLMResult
+from filing_rag.router.metrics import FORMULA_PRINCIPLES
 from filing_rag.search.searcher import Hit
 
 Op = Literal["add", "subtract", "multiply", "divide", "ratio_pct", "pct_change"]
@@ -126,7 +128,7 @@ WRITER_SCHEMA: dict[str, Any] = {
 SYSTEM = (
     "You answer questions about company filings (10-K, 10-Q, 8-K, earnings releases). "
     "Use only the numbered extracts in the message. Do not use outside knowledge. "
-    "Every fact must be backed by an exact quote, and code checks every quote."
+    "Every fact must be backed by an exact quote from an extract."
 )
 
 RULES = """Answer from the extracts only, as JSON:
@@ -170,13 +172,18 @@ RULES = """Answer from the extracts only, as JSON:
   scale or currency sign next to a placeholder: "revenue was {c1}", not "{c1} million USD"."""
 
 
-def build_prompt(question: str, hits: list[Hit]) -> str:
+def build_prompt(question: str, hits: list[Hit], metric_definitions: Sequence[str] = ()) -> str:
+    """Q123: the formula principles always; the definitions of the router's metrics if any."""
     parts = ["Extracts:"]
     for i, h in enumerate(hits, start=1):
         pages = f"page {h.page}" if h.page == h.page_end else f"pages {h.page}-{h.page_end}"
         text = str(h.payload.get("text", "")).strip()
         parts.append(f"[{i}] {h.doc_name}, {pages}\n{text}")
-    parts += [RULES, f"Question: {question}"]
+    parts += [RULES, FORMULA_PRINCIPLES]
+    if metric_definitions:
+        lines = "\n".join(f"- {d}" for d in metric_definitions)
+        parts.append("Metric definitions:\n" + lines)
+    parts.append(f"Question: {question}")
     return "\n\n".join(parts)
 
 

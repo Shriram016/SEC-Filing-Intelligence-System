@@ -772,3 +772,10 @@ Also watch: the 361 PDFs are hosted on company sites (links can break) and Finan
 - **Answer (user, 2026-11-30):** "Delete the quote check (and the sentence check) — lets do this first".
 - **Rule:** `engine/checks.py` deleted; `QUOTE_CHECK` and `SENTENCE_NUMBER_CHECK` removed from `engine/final.py`. A claim's extract number still gives the source page. `unchecked_numbers` stays as a log field. Still blocking: `found = false`, calculator guards (fixed numbers, units, zero), unit next to a placeholder (format).
 - **Record:** `engine.md` §3.5/§3.6, `V3_DESIGN.md`, ADR-0003 amendment; tests updated; 464 tests.
+
+## Q123 — Metric catalog (semantic-layer pattern)
+
+- **Question:** the writer used non-standard formulas (average vs year-end balances, quick ratio, capital intensity). How do we give it standard formulas without overfitting to the 50 questions and without keyword matching ("capex" can be written in many ways)?
+- **Answer (user, 2026-11-30):** semantic-layer pattern inside the router: a catalog of standard metrics; the router (already one LLM call) returns `metrics` IDs (enum) by meaning; code gives the writer only those definitions. Catalog from CFA-standard sources, reviewed by the user ("lets have this for now"). 3 principles always in the writer prompt; the "average balances" rule moved into each definition (user: too specific as a principle).
+- **Rejected:** all formulas in the prompt (size); keyword lookup (synonyms); embedding lookup of definitions (threshold, wrong matches).
+- **Record:** `router/metrics.json`, `router/metrics.py`, `router.md` §2.1, `engine.md` §3.4b, `docs/research/metric_catalog.md`; router field `metric` (text) → `metrics` (IDs); writer SYSTEM line no longer says "code checks every quote" (Q122); 473 tests.

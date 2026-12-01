@@ -224,6 +224,7 @@ def _summary(r: RoutedResult) -> dict[str, Any]:
         "doc_names": list(d.doc_names or []) if d else [],
         "steps": step_rows(d) if d else [],
         "steps_dropped": d.steps_dropped if d else 0,
+        "metrics": d.metrics if d else [],  # Q123
         "pages": [h.page for h in r.hits],
         "status": str(c.status) if checked else None,
         "writer_found": writer.found if writer is not None else None,

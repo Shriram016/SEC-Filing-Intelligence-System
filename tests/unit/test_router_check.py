@@ -41,7 +41,7 @@ def question(
 def reply(steps: list[tuple[str | None, int | None]], **kw: Any) -> str:
     return json.dumps({
         "route": "answer", "standalone_question": "Apple operating cash flow FY2019 vs FY2018?",
-        "reason": "factual", "doc_type": None, "metric": "cash",
+        "reason": "factual", "doc_type": None, "metrics": [],
         "steps": [{"company": c, "year": y, "search": f"{c} cash {y}"} for c, y in steps],
     } | kw)  # fmt: skip
 

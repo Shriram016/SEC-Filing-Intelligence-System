@@ -60,6 +60,7 @@ def check_one(
         "doc_type": d.output.doc_type if d.output else None,
         "too_many_steps": d.too_many_steps,
         "steps_dropped": d.steps_dropped,
+        "metrics": d.metrics,  # Q123
         "standalone_question": d.output.standalone_question if d.output else None,
         "router_reply": d.calls[-1].text if d.calls else None,  # raw JSON, before code clean-up
         "steps": step_rows(d),
@@ -279,7 +280,8 @@ def main(argv: list[str] | None = None) -> int:
 class _NoAnswer:
     """The router check never calls the writer."""
 
-    def answer(self, question: str, hits: list[Hit], on_progress: Any = None) -> Any:
+    def answer(self, question: str, hits: list[Hit], on_progress: Any = None,
+               metric_definitions: Any = ()) -> Any:  # fmt: skip
         raise RuntimeError("the router check makes no answer call")
 
 

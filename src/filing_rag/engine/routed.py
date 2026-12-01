@@ -45,7 +45,11 @@ class AnswerStep(Protocol):
     """The baseline answer (frozen) or the checked answer (Q107)."""
 
     def answer(
-        self, question: str, hits: list[Hit], on_progress: Progress | None = None
+        self,
+        question: str,
+        hits: list[Hit],
+        on_progress: Progress | None = None,
+        metric_definitions: Sequence[str] = (),
     ) -> BaselineResult: ...
 
 
@@ -142,7 +146,8 @@ class RoutedPipeline:
         stage("searching")
         hits, added, per_step = self.retrieve_steps(decision)
         stage("answering")
-        base = self.answerer.answer(query, hits, on_progress=on_progress)
+        base = self.answerer.answer(query, hits, on_progress=on_progress,
+                                    metric_definitions=decision.metric_definitions)  # fmt: skip
         return RoutedResult(
             question=question,
             hits=hits,

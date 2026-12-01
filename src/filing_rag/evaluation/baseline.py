@@ -124,24 +124,28 @@ def _routed_fields(r: BaselineResult) -> dict[str, Any]:
     if not isinstance(r, RoutedResult) or r.decision is None:
         return {}
     d = r.decision
-    return {
-        "route": str(d.route) if d.route else None,
-        "router_output": d.output.model_dump(mode="json") if d.output else None,
-        "router_error": d.error,
-        "doc_names": d.doc_names,
-        "steps": step_rows(d),
-        "too_many_steps": d.too_many_steps,
-        "steps_dropped": d.steps_dropped,
-        "missing": d.selection.missing if d.selection else [],
-        "reply": r.reply,
-        "router_llm_calls": len(r.router_calls),
-        "router_cost_usd": round(r.router_cost_usd, 6),
-        "answer_cost_usd": round(r.answer_cost_usd, 6),
-        "router_latency_s": round(r.router_latency_s, 3),
-        "added_table_parts": r.added_table_parts,
-        # the raw writer replies (one per attempt), to see a failed calculation's input
-        "writer_replies": [c.text for c in r.calls[len(r.router_calls) :]],
-    } | _checked_fields(r.checked)
+    return (
+        {
+            "route": str(d.route) if d.route else None,
+            "router_output": d.output.model_dump(mode="json") if d.output else None,
+            "router_error": d.error,
+            "doc_names": d.doc_names,
+            "steps": step_rows(d),
+            "too_many_steps": d.too_many_steps,
+            "steps_dropped": d.steps_dropped,
+            "metrics": d.metrics,  # Q123
+            "missing": d.selection.missing if d.selection else [],
+            "reply": r.reply,
+            "router_llm_calls": len(r.router_calls),
+            "router_cost_usd": round(r.router_cost_usd, 6),
+            "answer_cost_usd": round(r.answer_cost_usd, 6),
+            "router_latency_s": round(r.router_latency_s, 3),
+            "added_table_parts": r.added_table_parts,
+            # the raw writer replies (one per attempt), to see a failed calculation's input
+            "writer_replies": [c.text for c in r.calls[len(r.router_calls) :]],
+        }
+        | _checked_fields(r.checked)
+    )
 
 
 def _checked_fields(c: Any) -> dict[str, Any]:

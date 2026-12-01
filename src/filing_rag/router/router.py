@@ -11,6 +11,8 @@ the JSON → code chooses the documents of each step from the catalog → final 
   fixed reply (steps are never dropped). No separate planner call, no re-plan.
 - A step company is an enum of the catalog names, so code needs no name matching.
 - Follow-ups: the router rewrites the question as `standalone_question` (Q65: no extra call).
+- Q123: `metrics` = IDs from the metric catalog (enum, semantic-layer pattern); code gives the
+  writer their fixed definitions.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator, model_v
 
 from filing_rag.llm.client import LLM, LLMResult
 from filing_rag.router.catalog import DocCatalog, Selection, YearRule
+from filing_rag.router.metrics import MetricCatalog
 
 DOC_TYPES = ["10-K", "10-Q", "8-K", "earnings", "annual report"]
 MIN_YEAR, MAX_YEAR = 2000, 2030
@@ -74,7 +77,7 @@ class RouterOutput(BaseModel):
     reason: str
     steps: list[Step]
     doc_type: str | None
-    metric: str | None
+    metrics: list[str]
 
     @field_validator("steps")
     @classmethod
@@ -120,8 +123,8 @@ class RouterOutput(BaseModel):
         return self
 
 
-def build_schema(companies: Sequence[str]) -> dict[str, Any]:
-    nullable_str = {"anyOf": [{"type": "string"}, {"type": "null"}]}
+def build_schema(companies: Sequence[str], metric_ids: Sequence[str] = ()) -> dict[str, Any]:
+    metric = {"type": "string", "enum": list(metric_ids)} if metric_ids else {"type": "string"}
     step = {
         "type": "object",
         "properties": {
@@ -140,7 +143,7 @@ def build_schema(companies: Sequence[str]) -> dict[str, Any]:
             "reason": {"type": "string"},
             "steps": {"type": "array", "items": step},
             "doc_type": {"anyOf": [{"type": "string", "enum": DOC_TYPES}, {"type": "null"}]},
-            "metric": nullable_str,
+            "metrics": {"type": "array", "items": metric},
         },
         "required": [
             "route",
@@ -148,7 +151,7 @@ def build_schema(companies: Sequence[str]) -> dict[str, Any]:
             "reason",
             "steps",
             "doc_type",
-            "metric",
+            "metrics",
         ],
         "additionalProperties": False,
     }
@@ -201,7 +204,10 @@ RULES = """Fill the JSON fields:
   text. At most 4 steps in total.
 - doc_type: only when the question names the filing type ("10-K", "10-Q", "8-K", "earnings
   release", "annual report"). Otherwise null. Do not guess it from the metric.
-- metric: the financial item asked about, in a few words (for example "revenue"), or null."""
+- metrics: the IDs from the metric list below that the question asks for or needs to compute,
+  at most 3. Choose by meaning, not by the exact words: an abbreviation, another name or a
+  description of the metric counts (for example "how fast it collects from customers" ->
+  days_sales_outstanding). [] when no metric in the list fits or the question needs no metric."""
 
 
 @dataclass(frozen=True)
@@ -211,9 +217,15 @@ class Turn:
 
 
 def build_user(
-    question: str, companies: Sequence[str], history: Sequence[Turn] = (), max_turns: int = 6
+    question: str,
+    companies: Sequence[str],
+    history: Sequence[Turn] = (),
+    max_turns: int = 6,
+    metric_lines: str = "",
 ) -> str:
     parts = [RULES, "Companies in the collection: " + "; ".join(companies)]
+    if metric_lines:
+        parts.append("Metric list (id: name - meaning):\n" + metric_lines)
     recent = list(history)[-max_turns:] if max_turns > 0 else []
     if recent:
         lines = [f"{t.role}: {t.text}" for t in recent]
@@ -263,6 +275,8 @@ class RouteDecision:
     steps: list[PlannedStep] = field(default_factory=list)
     too_many_steps: bool = False
     steps_dropped: int = 0  # Q117: extra statement steps over the step limit (logged)
+    metrics: list[str] = field(default_factory=list)  # Q123: known metric IDs (at most 3)
+    metric_definitions: list[str] = field(default_factory=list)  # Q123: for the writer
 
     @property
     def search_question(self) -> str:
@@ -338,11 +352,13 @@ class Router:
         year_rule: YearRule = "A",
         max_history_turns: int = 6,
         max_steps: int = MAX_STEPS,
+        metrics: MetricCatalog | None = None,
     ) -> None:
         self.llm = llm
         self.catalog = catalog
         self.companies = catalog.companies()
-        self.schema = build_schema(self.companies)
+        self.metrics = metrics if metrics is not None else MetricCatalog.load()
+        self.schema = build_schema(self.companies, self.metrics.ids)
         self.max_tokens = max_tokens
         self.year_rule: YearRule = year_rule
         self.max_history_turns = max_history_turns
@@ -391,7 +407,8 @@ class Router:
         decision.route = Route.ANSWER if covered else Route.NOT_COVERED
 
     def decide(self, question: str, history: Sequence[Turn] = ()) -> RouteDecision:
-        user = build_user(question, self.companies, history, self.max_history_turns)
+        user = build_user(question, self.companies, history, self.max_history_turns,
+                          self.metrics.router_lines())  # fmt: skip
         decision = RouteDecision(question=question, route=None)
         for _attempt in range(2):  # one retry on a broken reply (Q32)
             call = self.llm.complete_json(SYSTEM, user, self.schema, self.max_tokens)
@@ -403,6 +420,8 @@ class Router:
                 continue
             decision.output = out
             decision.error = None
+            decision.metrics = self.metrics.known(out.metrics)
+            decision.metric_definitions = self.metrics.definitions(decision.metrics)
             self.apply_catalog(decision, out)
             return decision
         return decision

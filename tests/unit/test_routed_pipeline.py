@@ -59,7 +59,7 @@ def route_reply(**kw: Any) -> str:
         "reason": "factual",
         "steps": [step(2022)],
         "doc_type": None,
-        "metric": "revenue",
+        "metrics": [],
     }
     return json.dumps(base | kw)
 
@@ -345,3 +345,16 @@ def test_checked_answer_runs_end_to_end(reply: str, status: str, mark: str) -> N
             "stopped_by_cost_limit": False, "router_model": "fake", "year_rule": "A"}  # fmt: skip
     card = scorecard(rows, meta)
     assert "## Checked answers (Q107)" in card and f"Status: {status} 1" in card
+
+
+def test_router_metrics_reach_the_writer_and_the_run_row() -> None:  # Q123
+    from filing_rag.engine.checked import CheckedAnswerer
+
+    writer = FakeLLM([checked_reply()])
+    pipe = RoutedPipeline(
+        Router(FakeLLM([route_reply(metrics=["roa"])], price_in=0.10, price_out=0.50), CATALOG),
+        RevenueSearcher(), CheckedAnswerer(writer), top_k=5,
+    )  # fmt: skip
+    rows, _ = run([question("dev_0001")], pipe, max_cost_usd=1.0)
+    assert rows[0]["metrics"] == ["roa"]
+    assert "Metric definitions:\n- Return on assets (ROA):" in writer.calls[0]["user"]

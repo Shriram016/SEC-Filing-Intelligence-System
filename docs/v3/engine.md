@@ -56,6 +56,11 @@ router output (with steps) → for each step: catalog → filtered search → me
 - Answers show the period: code adds the company, document type and period end from the chunk metadata of the checked claims, not from the LLM. Q25.
 - Broken JSON (invalid, missing field, cut off): retry once, then a clear error. Log every retry; track the structure-valid rate. Q32.
 
+### 3.4b Metric definitions (Q123, semantic-layer pattern)
+- The writer prompt always has 3 formula principles: (1) a formula or definition in the question wins; (2) say which definition was used; (3) with no definition given, use the standard analyst definition and name it.
+- The router picks metric IDs from `router/metrics.json` (37 CFA-standard metrics, one default definition each; sources `docs/research/metric_catalog.md`). Code adds only the definitions of those metrics (0–3) to the writer prompt. No new LLM call. An unknown or missing metric blocks nothing.
+- Reason: about 4–6 FB-dev failures used a non-standard formula. The definitions come from the source, not from the failed questions (Q100); the closed 100 is the overfitting test.
+
 ### 3.5 Claim + quote check (code) — DELETED in Q122
 - **Q122 (2026-11-30, user): the quote check is deleted** (`engine/checks.py` removed). Each claim is used as the writer gives it; its extract number gives the source page (no page when out of range). Measured reason (Q121 run 6): the check failed 3 claims, all 3 numbers correct; in all dev runs it never caught a proven wrong number, and it cost good answers (run 1: about 10, run 5: 2). The rules below are history.
 - Quote must exist in the cited extract. Allowed differences: whitespace (aligned table columns), case, curly quotes, dashes, non-breaking spaces. A quote needs at least 3 words, one with letters (a bare number proves nothing).

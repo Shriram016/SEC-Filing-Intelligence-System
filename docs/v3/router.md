@@ -13,7 +13,7 @@ Decide what to do with a question **before** any search. The router stops off-to
 | | Value |
 |---|---|
 | Input | The user question + the chat history (multi-turn) |
-| Output | JSON (schema below): `route`, `standalone_question`, `reason`, `steps`, `doc_type`, `metric` (`other_companies` removed in Q110) |
+| Output | JSON (schema below): `route`, `standalone_question`, `reason`, `steps`, `doc_type`, `metrics` (`other_companies` removed in Q110; `metric` text → `metrics` IDs in Q123) |
 
 ### 2.1 JSON schema (Q104, steps Q109)
 
@@ -30,7 +30,7 @@ Every field is always present (strict schema, `additionalProperties: false`). "O
 | `other_companies` | — | **Removed (Q110).** It caught names that were only mentioned (EPA, Citibank) and refused in-scope questions. The company list in the prompt is the scope; the LLM sets `not_covered` itself | — |
 | `years` | LLM | Whole numbers 2000–2030: only the years the question names. "Latest" / "most recent" → `[]` | No: `[]` |
 | `doc_type` | LLM | `10-K`, `10-Q`, `8-K`, `earnings`, `annual report`; **only when the question names it**. A preference, not a refusal (Q110) | No: `null` |
-| `metric` | LLM | Short text, for example `"revenue"` (logged, not used in search) | No: `null` |
+| `metrics` | LLM | Q123: IDs from the metric catalog (`router/metrics.json`, 37 CFA-standard metrics; enum, like the company names). Chosen by meaning (abbreviations, other names, descriptions). Code keeps known IDs, at most 3, and gives the writer their definitions | No: `[]` |
 
 Code checks (Pydantic): `unclear` → `reason` holds the clarifying question; for `unrelated` / `advice` the company and year fields are not used. Broken JSON → one retry, then a clear error (Q32).
 

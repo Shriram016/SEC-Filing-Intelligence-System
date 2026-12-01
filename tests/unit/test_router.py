@@ -48,7 +48,7 @@ def reply(**kw: Any) -> str:
         "reason": "Factual question about a filing.",
         "steps": [step()],
         "doc_type": None,
-        "metric": "revenue",
+        "metrics": [],
     }
     base.update(kw)
     return json.dumps(base)
