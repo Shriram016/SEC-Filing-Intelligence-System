@@ -344,7 +344,7 @@ def test_an_input_with_both_ref_and_const_fails_only_that_calculation() -> None:
 def test_writer_schema_and_prompt_have_the_q113_inputs() -> None:
     calc = WRITER_SCHEMA["properties"]["calculations"]["items"]["properties"]
     assert calc["op"]["enum"] == ["add", "subtract", "multiply", "divide", "ratio_pct",
-                                  "pct_change"]  # fmt: skip
+                                  "pct_change", "average"]  # fmt: skip
     assert set(calc["inputs"]["items"]["required"]) == {"ref", "const"}
     assert '{"ref": null, "const": 3}' in build_prompt("q", HITS)
     assert Calculation.model_validate({"id": "k1", "op": "add", "inputs": ["c1", "c2"],

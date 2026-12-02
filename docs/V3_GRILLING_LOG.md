@@ -779,3 +779,11 @@ Also watch: the 361 PDFs are hosted on company sites (links can break) and Finan
 - **Answer (user, 2026-11-30):** semantic-layer pattern inside the router: a catalog of standard metrics; the router (already one LLM call) returns `metrics` IDs (enum) by meaning; code gives the writer only those definitions. Catalog from CFA-standard sources, reviewed by the user ("lets have this for now"). 3 principles always in the writer prompt; the "average balances" rule moved into each definition (user: too specific as a principle).
 - **Rejected:** all formulas in the prompt (size); keyword lookup (synonyms); embedding lookup of definitions (threshold, wrong matches).
 - **Record:** `router/metrics.json`, `router/metrics.py`, `router.md` §2.1, `engine.md` §3.4b, `docs/research/metric_catalog.md`; router field `metric` (text) → `metrics` (IDs); writer SYSTEM line no longer says "code checks every quote" (Q122); 473 tests.
+
+## Q124 — Bug: "average" op missing from the writer schema
+
+- **Found (2026-12-01):** the writer JSON enum (`engine/answer.py` `Op` / `OPS`) had no "average", but the prompt (with an example) and the calculator (Q116) had it. No writer reply ever used "average"; the model built broken chains ("placeholder" labels, `main` = an ID that does not exist) in runs 1, 3, 7, 8.
+- **Answer (user, 2026-12-01):** fix it and rerun the affected questions only.
+- **Rule:** "average" added to the writer ops; a test keeps the writer ops equal to `calculator.OPS`; 474 tests.
+- **Check:** 4 average questions (`runs/20261201-184049`, CLI medium): 4/4 correct, all use `average`. Run 8 (CLI medium, `runs/20261201-181540`) = 41/50 before the fix.
+- **Failure discussion (run 8):** other groups (writer reading, definition differs from gold, incomplete answers, gold conflict) have no generic fix → fix loop closed; one full rerun, then lock.

@@ -19,8 +19,12 @@ from filing_rag.llm.client import LLMResult
 from filing_rag.router.metrics import FORMULA_PRINCIPLES
 from filing_rag.search.searcher import Hit
 
-Op = Literal["add", "subtract", "multiply", "divide", "ratio_pct", "pct_change"]
-OPS: tuple[str, ...] = ("add", "subtract", "multiply", "divide", "ratio_pct", "pct_change")
+Op = Literal["add", "subtract", "multiply", "divide", "ratio_pct", "pct_change", "average"]
+# Must equal calculator.OPS (test_writer_ops_match_the_calculator): the schema enum is built
+# from this list, so an op missing here can never be chosen by the writer.
+OPS: tuple[str, ...] = (
+    "add", "subtract", "multiply", "divide", "ratio_pct", "pct_change", "average",
+)  # fmt: skip
 
 
 class CalcInput(BaseModel):

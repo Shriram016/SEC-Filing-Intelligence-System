@@ -96,3 +96,15 @@ def test_checked_answerer_sends_the_definitions_to_the_writer() -> None:
     llm = FakeLLM([json.dumps(out.model_dump())])
     CheckedAnswerer(llm).answer("q?", hits(), metric_definitions=["ROA: net income / assets"])
     assert "- ROA: net income / assets" in llm.calls[0]["user"]
+
+
+def test_writer_ops_match_the_calculator() -> None:
+    """The writer schema enum must offer every calculator op (bug: "average" was missing)."""
+    from typing import get_args
+
+    from filing_rag.engine import answer, calculator
+    from filing_rag.engine.answer import WRITER_SCHEMA
+
+    assert set(answer.OPS) == set(calculator.OPS) == set(get_args(answer.Op))
+    calc = WRITER_SCHEMA["properties"]["calculations"]["items"]["properties"]["op"]
+    assert "average" in calc["enum"]
