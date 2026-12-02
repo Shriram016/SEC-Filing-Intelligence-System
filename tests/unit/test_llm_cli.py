@@ -119,7 +119,8 @@ def test_factory_picks_backend() -> None:
     assert isinstance(make_llm(settings(llm_backend="cli"), allow_paid=True), ClaudeCliLLM)
     with pytest.raises(PaidCallNotAllowedError):
         make_llm(settings(llm_backend="cli"), allow_paid=False)
-    api = make_llm(settings(anthropic_api_key="k"), allow_paid=True, role="judge")
+    api = make_llm(settings(anthropic_api_key="k", judge_provider="anthropic"), allow_paid=True,
+                   role="judge")  # fmt: skip
     assert isinstance(api, AnthropicLLM) and api.model == "claude-sonnet-5-5"
 
 

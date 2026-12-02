@@ -787,3 +787,11 @@ Also watch: the 361 PDFs are hosted on company sites (links can break) and Finan
 - **Rule:** "average" added to the writer ops; a test keeps the writer ops equal to `calculator.OPS`; 474 tests.
 - **Check:** 4 average questions (`runs/20261201-184049`, CLI medium): 4/4 correct, all use `average`. Run 8 (CLI medium, `runs/20261201-181540`) = 41/50 before the fix.
 - **Failure discussion (run 8):** other groups (writer reading, definition differs from gold, incomplete answers, gold conflict) have no generic fix → fix loop closed; one full rerun, then lock.
+
+## Q125 — OpenAI judge
+
+- **Question:** which judge for the dev confirm run and the closed 100?
+- **Answer (user, 2026-12-01/02):** OpenAI as the judge only; Claude stays the router and the writer. Model GPT-6.1 Sol ("Let's go with it"); cost table per model shown first (prices from third-party sites, user to check on the OpenAI pricing page).
+- **Rule:** `llm/openai_llm.py` (`OpenAILLM`, Responses API, strict JSON schema, reasoning effort = `judge_effort`); `judge_provider` (default `openai`), `judge_model = gpt-6.1-sol`, `judge_anthropic_model` keeps the Claude judge; the factory sends the judge role to OpenAI whatever `llm_backend` is; `judge_max_tokens` 1024 → 4096 (reasoning tokens count); `judge.jsonl` rows add tokens + time; `judge.md` gets a totals line. 480 tests.
+- **Test (2026-12-02, $0.0044):** 3 run-9 answers (fb_00206, fb_00521, fb_02608) → correct, partial, correct = same as the Claude judge; tokens 1,595 in / 122 out; 3-7 s per row.
+- **Fix (same day):** `.env` key names corrected (`OPENAI_KEY =` → `OPENAI_API_KEY=`; space removed in `ANTHROPIC_API_KEY =`).

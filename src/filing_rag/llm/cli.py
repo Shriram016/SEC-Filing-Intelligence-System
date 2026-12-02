@@ -83,7 +83,7 @@ class ClaudeCliLLM:
         if role == "router":
             self.model, self.effort = settings.router_model, settings.router_effort
         elif role == "judge":
-            self.model, self.effort = settings.judge_model, settings.judge_effort
+            self.model, self.effort = settings.judge_anthropic_model, settings.judge_effort
         else:
             self.model, self.effort = settings.answer_model, settings.cli_answer_effort
         self.price_in = self.price_out = 0.0  # subscription: no cost per call

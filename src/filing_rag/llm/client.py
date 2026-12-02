@@ -73,7 +73,7 @@ class AnthropicLLM:
             self.thinking = settings.router_thinking
             self.effort = settings.router_effort
         elif role == "judge":
-            self.model = settings.judge_model
+            self.model = settings.judge_anthropic_model
             self.price_in = settings.judge_price_in_per_mtok
             self.price_out = settings.judge_price_out_per_mtok
             self.thinking = None

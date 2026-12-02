@@ -62,10 +62,14 @@ class Settings(BaseSettings):
     router_year_rule: Literal["A", "B"] = "A"  # Q104: Y else Y+1 (A) or always Y and Y+1 (B)
 
     # Judge model (evaluation.md, Q115): marks answers that are not one plain number.
-    judge_model: str = "claude-sonnet-5-5"
-    judge_price_in_per_mtok: float = 2.0
+    # Q125: the judge is OpenAI (another model family than the system, no self-preference).
+    # "anthropic" = the earlier Claude judge (API, or the CLI with FILING_RAG_LLM_BACKEND=cli).
+    judge_provider: Literal["openai", "anthropic"] = "openai"
+    judge_model: str = "gpt-6.1-sol"
+    judge_anthropic_model: str = "claude-sonnet-5-5"
+    judge_price_in_per_mtok: float = 2.0  # gpt-6.1-sol and claude-sonnet-5-5: $2 / $10
     judge_price_out_per_mtok: float = 10.0
-    judge_max_tokens: int = 1024
+    judge_max_tokens: int = 4096  # OpenAI reasoning tokens count toward the limit
     judge_effort: str | None = "medium"
 
     # RAGAS metrics (evaluation.md §4, Q119): judge model on the API, offline only.

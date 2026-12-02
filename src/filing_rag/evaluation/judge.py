@@ -17,7 +17,9 @@ first check of the judge).
 The judge is a separate command on a finished run folder, so it can run again alone:
   uv run python -m filing_rag.evaluation.judge --run experiments/m3/fb_dev/runs/<folder>
 It writes judge.jsonl (checkpoint, one line per judged row) and judge.md into the folder.
-Real model calls need --allow-paid; FILING_RAG_LLM_BACKEND=cli uses the dev-only CLI.
+Real model calls need --allow-paid. Q125: the judge is OpenAI (`judge_provider`, run with
+`--group eval`); FILING_RAG_JUDGE_PROVIDER=anthropic gives the Claude judge (API, or the
+dev-only CLI with FILING_RAG_LLM_BACKEND=cli).
 """
 
 from __future__ import annotations
@@ -113,7 +115,20 @@ def judge_row(llm: LLM, row: dict[str, Any], max_tokens: int,
         raise ValueError("judge reply cut off at max_tokens")
     v = parse_verdict(res.text)
     return {"id": row["id"], "verdict": v.verdict, "reason": v.reason, "model": res.model,
-            "cost_usd": round(res.cost_usd, 6)}  # fmt: skip
+            "cost_usd": round(res.cost_usd, 6), "input_tokens": res.input_tokens,
+            "output_tokens": res.output_tokens, "latency_s": round(res.latency_s, 2)}  # fmt: skip
+
+
+def judge_totals(judged: dict[str, dict[str, Any]]) -> str:
+    """One line: judge models, cost, tokens and time over the judged rows (Q125)."""
+    rows = list(judged.values())
+    models = ", ".join(sorted({str(j.get("model")) for j in rows})) or "-"
+    cost = sum(float(j.get("cost_usd") or 0) for j in rows)
+    tin = sum(int(j.get("input_tokens") or 0) for j in rows)
+    tout = sum(int(j.get("output_tokens") or 0) for j in rows)
+    secs = sum(float(j.get("latency_s") or 0) for j in rows)
+    return (f"Judge: {models}; {len(rows)} rows, cost ${cost:.4f}, tokens {tin} in / {tout} "
+            f"out, time {secs:.0f} s.")  # fmt: skip
 
 
 def final_mark(row: dict[str, Any], judged: dict[str, Any] | None) -> str:
@@ -163,7 +178,8 @@ def report(rows: list[dict[str, Any]], judged: dict[str, dict[str, Any]],
     agree = sum((judged[r["id"]]["verdict"] == "correct") == (r.get("mark") == "correct")
                 for r in coded)  # fmt: skip
     counts = Counter(j["verdict"] for j in judged.values())
-    lines += ["", f"Judge vs code number match (code-marked rows): agree {agree}/{len(coded)}.",
+    lines += ["", judge_totals(judged),
+              "", f"Judge vs code number match (code-marked rows): agree {agree}/{len(coded)}.",
               "", "Verdicts (all judged rows): " + ", ".join(f"{k} {v}" for k, v in counts.items()),
               "", "| ID | Final | Code mark | Judge | Judge reason |",
               "|---|---|---|---|---|"]  # fmt: skip
@@ -172,6 +188,12 @@ def report(rows: list[dict[str, Any]], judged: dict[str, dict[str, Any]],
         lines.append(f"| {r['id']} | {marks[r['id']]} | {r.get('mark')} | "
                      f"{j['verdict'] if j else '-'} | {(j or {}).get('reason', '')} |")  # fmt: skip
     return "\n".join(lines) + "\n"
+
+
+def judge_label(s: Any) -> str:
+    if s.judge_provider == "openai":
+        return f"openai {s.judge_model}"
+    return f"anthropic {s.judge_anthropic_model} on {s.llm_backend}"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -188,10 +210,10 @@ def main(argv: list[str] | None = None) -> int:
     notes = {q.id: justification({"notes": q.notes}) for q in load_fb_dev_questions(s)}
     judged = load_judged(args.run)
     todo = [r for r in rows if r["id"] not in judged]
-    print(f"{len(judged)} rows already judged, {len(todo)} to judge")
+    print(f"{len(judged)} rows already judged, {len(todo)} to judge; judge {judge_label(s)}")
     if not args.allow_paid:
         print("DRY RUN - no model call. Add --allow-paid to judge "
-              f"(backend {s.llm_backend}, model {s.judge_model}).")  # fmt: skip
+              f"(judge {judge_label(s)}).")  # fmt: skip
         if judged:  # rebuild the report from the saved verdicts (free)
             (args.run / JUDGE_REPORT).write_text(report(rows, judged, reasoning_by_id(s)),
                                                  encoding="utf-8")  # fmt: skip
