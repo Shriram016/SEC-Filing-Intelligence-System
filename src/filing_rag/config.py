@@ -73,7 +73,11 @@ class Settings(BaseSettings):
     judge_effort: str | None = "medium"
 
     # RAGAS metrics (evaluation.md §4, Q119): judge model on the API, offline only.
-    ragas_model: str = "claude-haiku-5-5"
+    # Q126: the RAGAS judge runs on OpenAI (keeps the Claude credit for the system runs).
+    # gpt-6-luna has the Haiku price; "anthropic" gives the earlier Haiku judge back.
+    ragas_provider: Literal["openai", "anthropic"] = "openai"
+    ragas_model: str = "gpt-6-luna"
+    ragas_anthropic_model: str = "claude-haiku-5-5"
     ragas_price_in_per_mtok: float = 0.10
     ragas_price_out_per_mtok: float = 0.50
     ragas_max_tokens: int = 4096  # the RAGAS default 1024 can cut structured output (NaN)

@@ -198,7 +198,7 @@ def judge_label(s: Any) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     from filing_rag.config import get_settings
-    from filing_rag.evaluation.fb_dev import load_fb_dev_questions, reasoning_by_id
+    from filing_rag.evaluation.fb_dev import fb_rows, questions_from_rows, reasoning_by_id
     from filing_rag.llm.factory import make_llm
 
     ap = argparse.ArgumentParser(prog="filing_rag.evaluation.judge")
@@ -206,8 +206,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--allow-paid", action="store_true", help="make real model calls")
     args = ap.parse_args(argv)
     s = get_settings()
-    rows = json.loads((args.run / "results.json").read_text(encoding="utf-8"))["questions"]
-    notes = {q.id: justification({"notes": q.notes}) for q in load_fb_dev_questions(s)}
+    data = json.loads((args.run / "results.json").read_text(encoding="utf-8"))
+    rows = data["questions"]
+    dev_set = str(data.get("meta", {}).get("dev_set", "fb"))
+    src = fb_rows(s, dev_set, f"judge {args.run.name}")
+    notes = {q.id: justification({"notes": q.notes}) for q in questions_from_rows(src)}
+    groups = reasoning_by_id(s, src)
     judged = load_judged(args.run)
     todo = [r for r in rows if r["id"] not in judged]
     print(f"{len(judged)} rows already judged, {len(todo)} to judge; judge {judge_label(s)}")
@@ -215,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:
         print("DRY RUN - no model call. Add --allow-paid to judge "
               f"(judge {judge_label(s)}).")  # fmt: skip
         if judged:  # rebuild the report from the saved verdicts (free)
-            (args.run / JUDGE_REPORT).write_text(report(rows, judged, reasoning_by_id(s)),
+            (args.run / JUDGE_REPORT).write_text(report(rows, judged, groups),
                                                  encoding="utf-8")  # fmt: skip
             print(f"report rebuilt: {args.run / JUDGE_REPORT}")
         return 0
@@ -230,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
             f.write(json.dumps(j) + "\n")
         judged[j["id"]] = j
         print(r["id"], j["verdict"], flush=True)
-    md = report(rows, judged, reasoning_by_id(s))
+    md = report(rows, judged, groups)
     (args.run / JUDGE_REPORT).write_text(md, encoding="utf-8")
     print(f"report: {args.run / JUDGE_REPORT}")
     return 0

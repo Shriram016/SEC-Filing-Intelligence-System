@@ -92,9 +92,9 @@ def test_main_dry_run_makes_no_call_and_resume_skips_judged(tmp_path: Path,
     (tmp_path / "results.json").write_text(json.dumps({"meta": {}, "questions": rows}))
     (tmp_path / JUDGE_FILE).write_text(json.dumps({"id": "fb_1", "verdict": "correct",
                                                    "reason": "x"}) + "\n")  # fmt: skip
-    monkeypatch.setattr("filing_rag.evaluation.fb_dev.load_fb_dev_questions", lambda s: [])
+    monkeypatch.setattr("filing_rag.evaluation.fb_dev.fb_rows", lambda s, d, r="": [])
     monkeypatch.setattr("filing_rag.evaluation.fb_dev.reasoning_by_id",
-                        lambda s: {"fb_1": "logical"})  # fmt: skip
+                        lambda s, rows=None: {"fb_1": "logical"})  # fmt: skip
     assert main(["--run", str(tmp_path)]) == 0
     assert "| logical | 1/1 |" in (tmp_path / "judge.md").read_text()  # report rebuilt free
     assert set(load_judged(tmp_path)) == {"fb_1"}

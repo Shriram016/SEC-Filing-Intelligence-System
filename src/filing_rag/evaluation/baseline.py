@@ -352,6 +352,12 @@ def write_run(out_root: Path, rows: list[dict[str, Any]], meta: dict[str, Any]) 
     return write_results(folder, rows, meta)
 
 
+def _git_commit() -> str:
+    from filing_rag.evaluation.locked import _git_commit as commit
+
+    return commit()
+
+
 def write_results(folder: Path, rows: list[dict[str, Any]], meta: dict[str, Any]) -> Path:
     (folder / "results.json").write_text(json.dumps({"meta": meta, "questions": rows}, indent=1),
                                          encoding="utf-8")  # fmt: skip
@@ -382,14 +388,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument(
         "--dev-set",
-        choices=["claude", "fb"],
+        choices=["claude", "fb", "closed"],
         default="claude",
-        help="claude = eval/dev_set.jsonl; fb = the 50 FB-dev questions (Q112)",
+        help="claude = eval/dev_set.jsonl; fb = the 50 FB-dev questions (Q112); "
+        "closed = the closed 100 (final run only, needs FILING_RAG_LOCKED_VAULT_DIR)",
     )
     args = ap.parse_args(argv)
     default_out = "experiments/m2/smoke" if args.router else "experiments/m1/baseline"
     if args.dev_set == "fb":
         default_out = "experiments/m3/fb_dev/runs"
+    if args.dev_set == "closed":
+        default_out = "experiments/m6/closed/runs"
     out_dir: Path = args.out_dir or Path(default_out)
 
     s = get_settings()
@@ -397,6 +406,11 @@ def main(argv: list[str] | None = None) -> int:
         from filing_rag.evaluation.fb_dev import load_fb_dev_questions
 
         pool = load_fb_dev_questions(s)
+    elif args.dev_set == "closed":
+        from filing_rag.evaluation.fb_dev import load_closed_rows, questions_from_rows
+
+        why = "closed-100 final run" + ("" if args.allow_paid else " (dry run)")
+        pool = questions_from_rows(load_closed_rows(s, why))
     else:
         report = validate_dev_set(s.eval_dir / "dev_set.jsonl")
         if report.errors:
@@ -525,7 +539,8 @@ def main(argv: list[str] | None = None) -> int:
             "collection": s.qdrant_collection, "thinking": s.answer_thinking,
             "max_cost_usd": max_cost, "stopped_by_cost_limit": stopped,
             "stopped_by_error": errors[0] if errors else None,
-            "questions_run": len(rows), "questions_planned": len(questions)}  # fmt: skip
+            "questions_run": len(rows), "questions_planned": len(questions),
+            "git_commit": _git_commit(), "settings": s.model_dump(mode="json")}  # fmt: skip
     if catalog is not None:
         meta |= {"router_model": s.router_model, "router_effort": s.router_effort,
                  "year_rule": s.router_year_rule, "reranker": s.reranker_model or None,

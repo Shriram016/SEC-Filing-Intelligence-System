@@ -48,3 +48,4 @@ htmlcov/
 # FB-dev run outputs hold FinanceBench text (do not redistribute)
 experiments/m3/fb_dev/runs/
 experiments/m3/router_check/fb_dev/
+experiments/m6/closed/runs/

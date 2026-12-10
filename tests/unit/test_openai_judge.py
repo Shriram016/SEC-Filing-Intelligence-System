@@ -91,3 +91,20 @@ def test_judge_row_saves_tokens_time_and_cost_and_the_report_sums_them() -> None
     line = judge_totals({"q1": j})
     assert "gpt-6.1-sol" in line and "$0.0040" in line and "1000 in / 200 out" in line
     assert line in report([row], {"q1": j})
+
+
+def test_ragas_judge_defaults_to_openai_luna_and_counts_openai_tokens() -> None:
+    from filing_rag.evaluation.ragas_eval import CostMeter, ragas_client
+
+    s = settings(openai_api_key="k")
+    assert s.ragas_provider == "openai" and s.ragas_model == "gpt-6-luna"
+    client, api, model = ragas_client(s)
+    assert model == "gpt-6-luna" and api is client.chat.completions
+    m = CostMeter(0.10, 0.50)
+    m.add(SimpleNamespace(prompt_tokens=1000, completion_tokens=100))  # OpenAI names
+    m.add(SimpleNamespace(input_tokens=1000, output_tokens=100))  # Anthropic names
+    assert (m.input_tokens, m.output_tokens) == (2000, 200)
+    with pytest.raises(RuntimeError, match="OPENAI_API_KEY"):
+        ragas_client(settings())
+    _, _, haiku = ragas_client(settings(ragas_provider="anthropic", anthropic_api_key="a"))
+    assert haiku == "claude-haiku-5-5"

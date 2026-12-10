@@ -15,7 +15,8 @@ A row without extract text (a stop route, or a run made before Q119) is skipped.
   uv run --group eval --group embed python -m filing_rag.evaluation.ragas_eval --run FOLDER
 
 Writes ragas.jsonl (checkpoint, one line per row) and ragas.md into the folder. Real model
-calls need --allow-paid. The judge model runs on the Anthropic API (the CLI backend is not used).
+calls need --allow-paid. Q126: the judge model runs on OpenAI (`ragas_provider`, default
+`gpt-6-luna`) or on the Anthropic API; the CLI backend is not used.
 """
 
 from __future__ import annotations
@@ -123,19 +124,39 @@ class CostMeter:
     def add(self, usage: Any) -> None:
         if usage is None:
             return
-        self.input_tokens += int(getattr(usage, "input_tokens", 0) or 0)
-        self.output_tokens += int(getattr(usage, "output_tokens", 0) or 0)
+        # Anthropic: input/output_tokens; OpenAI chat completions: prompt/completion_tokens
+        tin = getattr(usage, "input_tokens", None) or getattr(usage, "prompt_tokens", 0)
+        tout = getattr(usage, "output_tokens", None) or getattr(usage, "completion_tokens", 0)
+        self.input_tokens += int(tin or 0)
+        self.output_tokens += int(tout or 0)
 
     @property
     def cost_usd(self) -> float:
         return (self.input_tokens * self.price_in + self.output_tokens * self.price_out) / 1e6
 
 
+def ragas_client(s: Settings) -> tuple[Any, Any, str]:
+    """(async client, the object whose `create` is the model call, model ID) per provider."""
+    if s.ragas_provider == "openai":
+        if s.openai_api_key is None:
+            raise RuntimeError("OPENAI_API_KEY is not set")
+        from openai import AsyncOpenAI
+
+        oc = AsyncOpenAI(api_key=s.openai_api_key.get_secret_value())
+        return oc, oc.chat.completions, s.ragas_model
+    if s.anthropic_api_key is None:
+        raise RuntimeError("ANTHROPIC_API_KEY is not set")
+    from anthropic import AsyncAnthropic
+
+    ac = AsyncAnthropic(api_key=s.anthropic_api_key.get_secret_value())
+    return ac, ac.messages, s.ragas_anthropic_model
+
+
 class RagasScorer:
-    """The four RAGAS metrics with a Claude judge (API) and the local bge embeddings."""
+    """The four RAGAS metrics with an LLM judge (Q126: OpenAI by default, or Claude on the
+    API) and the local bge embeddings."""
 
     def __init__(self, s: Settings) -> None:
-        from anthropic import AsyncAnthropic
         from ragas.embeddings import HuggingFaceEmbeddings
         from ragas.llms import llm_factory
         from ragas.metrics.collections import (
@@ -145,11 +166,9 @@ class RagasScorer:
             Faithfulness,
         )
 
-        if s.anthropic_api_key is None:
-            raise RuntimeError("ANTHROPIC_API_KEY is not set")
         self.meter = CostMeter(s.ragas_price_in_per_mtok, s.ragas_price_out_per_mtok)
-        client = AsyncAnthropic(api_key=s.anthropic_api_key.get_secret_value())
-        create = client.messages.create
+        client, api, model = ragas_client(s)
+        create = api.create
         meter = self.meter
 
         async def counted(*args: Any, **kwargs: Any) -> Any:  # count tokens of every call
@@ -157,8 +176,8 @@ class RagasScorer:
             meter.add(getattr(resp, "usage", None))
             return resp
 
-        client.messages.create = counted  # type: ignore[method-assign]
-        llm = llm_factory(s.ragas_model, provider="anthropic", client=client,
+        api.create = counted
+        llm = llm_factory(model, provider=s.ragas_provider, client=client,
                           max_tokens=s.ragas_max_tokens)  # fmt: skip
         emb = HuggingFaceEmbeddings(model=s.embedding_model)
         faith = Faithfulness(llm=llm)
@@ -293,7 +312,7 @@ async def run_rows(scorer: Scorer, rows: list[dict[str, Any]], folder: Path, max
 
 def main(argv: list[str] | None = None) -> int:
     from filing_rag.config import get_settings
-    from filing_rag.evaluation.fb_dev import reasoning_by_id
+    from filing_rag.evaluation.fb_dev import fb_rows, reasoning_by_id
 
     ap = argparse.ArgumentParser(prog="filing_rag.evaluation.ragas_eval")
     ap.add_argument("--run", type=Path, required=True, help="a finished run folder")
@@ -301,7 +320,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--allow-paid", action="store_true", help="make real model calls")
     args = ap.parse_args(argv)
     s = get_settings()
-    rows = json.loads((args.run / "results.json").read_text(encoding="utf-8"))["questions"]
+    data = json.loads((args.run / "results.json").read_text(encoding="utf-8"))
+    rows = data["questions"]
+    dev_set = str(data.get("meta", {}).get("dev_set", "fb"))
+    groups = reasoning_by_id(s, fb_rows(s, dev_set, f"ragas {args.run.name}"))
     if args.ids:
         want = {i.strip() for i in args.ids.split(",") if i.strip()}
         rows = [r for r in rows if r["id"] in want]
@@ -310,17 +332,18 @@ def main(argv: list[str] | None = None) -> int:
     to_score = [r for r in todo if sample_from_row(r) is not None]
     est = len(to_score) * (EST_IN_TOKENS * s.ragas_price_in_per_mtok
                            + EST_OUT_TOKENS * s.ragas_price_out_per_mtok) / 1e6  # fmt: skip
+    judge = s.ragas_model if s.ragas_provider == "openai" else s.ragas_anthropic_model
     print(f"{len(scored)} rows already scored, {len(todo)} to do ({len(to_score)} with extracts); "
-          f"estimate ${est:.2f} ({s.ragas_model}, not measured)")  # fmt: skip
+          f"estimate ${est:.2f} ({s.ragas_provider} {judge}, not measured)")  # fmt: skip
     if not args.allow_paid:
         print("DRY RUN - no model call. Add --allow-paid to score.")
         if scored:  # rebuild the report from the saved rows (free)
-            md = report(rows, scored, load_judged(args.run), reasoning_by_id(s))
+            md = report(rows, scored, load_judged(args.run), groups)
             (args.run / RAGAS_REPORT).write_text(md, encoding="utf-8")
             print(f"report rebuilt: {args.run / RAGAS_REPORT}")
         return 0
     scored = asyncio.run(run_rows(RagasScorer(s), rows, args.run, s.baseline_max_cost_usd))
-    md = report(rows, scored, load_judged(args.run), reasoning_by_id(s))
+    md = report(rows, scored, load_judged(args.run), groups)
     (args.run / RAGAS_REPORT).write_text(md, encoding="utf-8")
     print(f"report: {args.run / RAGAS_REPORT}")
     return 0

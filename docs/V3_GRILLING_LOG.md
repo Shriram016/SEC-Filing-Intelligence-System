@@ -795,3 +795,10 @@ Also watch: the 361 PDFs are hosted on company sites (links can break) and Finan
 - **Rule:** `llm/openai_llm.py` (`OpenAILLM`, Responses API, strict JSON schema, reasoning effort = `judge_effort`); `judge_provider` (default `openai`), `judge_model = gpt-6.1-sol`, `judge_anthropic_model` keeps the Claude judge; the factory sends the judge role to OpenAI whatever `llm_backend` is; `judge_max_tokens` 1024 → 4096 (reasoning tokens count); `judge.jsonl` rows add tokens + time; `judge.md` gets a totals line. 480 tests.
 - **Test (2026-12-02, $0.0044):** 3 run-9 answers (fb_00206, fb_00521, fb_02608) → correct, partial, correct = same as the Claude judge; tokens 1,595 in / 122 out; 3-7 s per row.
 - **Fix (same day):** `.env` key names corrected (`OPENAI_KEY =` → `OPENAI_API_KEY=`; space removed in `ANTHROPIC_API_KEY =`).
+
+## Q126 — RAGAS judge on OpenAI
+
+- **Question:** RAGAS on Claude Haiku would use Claude credit needed for the final runs. Which RAGAS judge?
+- **Answer (user, 2026-12-10):** "RAGAS on open AI".
+- **Rule:** `ragas_provider` (default `openai`), `ragas_model = gpt-6-luna` (same price as Haiku, $0.10 / $0.50; Sol would be about 20× the cost because RAGAS makes many calls), `ragas_anthropic_model` keeps Haiku; `ragas_client()` picks the client; `CostMeter` reads both token names. 481 tests.
+- **Smoke (2026-12-10, $0.015):** 2 run-9 answers, no errors, 4 metrics each (fb_02608 faith 0.80 / relev 0.78 / c.prec 0.22 / c.rec 1.00; fb_00206, a "not relevant" text answer, faith 0.20 / c.rec 0.00). Scores are not comparable with the Haiku RAGAS run 4 (another judge model).

@@ -20,7 +20,7 @@ from typing import Any
 
 from filing_rag.config import Settings
 from filing_rag.evaluation.dev_set import Category, DevQuestion, Evidence, Route, Status
-from filing_rag.evaluation.locked import load_fb_dev
+from filing_rag.evaluation.locked import LockedSetError, load_fb_dev, load_split, open_locked
 
 CATEGORY = {
     "metrics-generated": Category.FB_METRICS,
@@ -89,6 +89,31 @@ def load_fb_dev_questions(settings: Settings) -> list[DevQuestion]:
     return sorted((to_dev_question(r) for r in load_fb_dev(settings)), key=lambda q: q.id)
 
 
+CLOSED_MILESTONE = "M6"
+
+
+def load_closed_rows(settings: Settings, reason: str) -> list[dict[str, Any]]:
+    """The closed 100 (Q112), final runs only. Opens the vault through `open_locked`, so every
+    read is on the register; needs FILING_RAG_LOCKED_VAULT_DIR."""
+    closed = set(load_split(settings)["closed_ids"])
+    rows = [r for r in open_locked(settings, allow=True, milestone=CLOSED_MILESTONE, reason=reason)
+            if str(r["financebench_id"]) in closed]  # fmt: skip
+    if len(rows) != len(closed):
+        raise LockedSetError(f"expected {len(closed)} closed rows, got {len(rows)}")
+    return rows
+
+
+def fb_rows(settings: Settings, dev_set: str, reason: str = "") -> list[dict[str, Any]]:
+    """Raw FinanceBench rows: `fb` = the open 50, `closed` = the closed 100."""
+    if dev_set == "closed":
+        return load_closed_rows(settings, reason or "closed-100 final run")
+    return load_fb_dev(settings)
+
+
+def questions_from_rows(rows: list[dict[str, Any]]) -> list[DevQuestion]:
+    return sorted((to_dev_question(r) for r in rows), key=lambda q: q.id)
+
+
 REASONING_GROUPS = ("numerical", "logical", "extraction", "unlabelled")
 
 
@@ -105,7 +130,7 @@ def reasoning_group(label: str | None) -> str:
     return "numerical" if "numerical" in low else "extraction"
 
 
-def reasoning_by_id(settings: Settings) -> dict[str, str]:
-    """Question ID -> reasoning group, for the run reports."""
+def reasoning_by_id(settings: Settings, rows: list[dict[str, Any]] | None = None) -> dict[str, str]:
+    """Question ID -> reasoning group, for the run reports (default rows: FB-dev 50)."""
     return {fb_id(str(r["financebench_id"])): reasoning_group(r.get("question_reasoning"))
-            for r in load_fb_dev(settings)}  # fmt: skip
+            for r in (rows if rows is not None else load_fb_dev(settings))}  # fmt: skip
