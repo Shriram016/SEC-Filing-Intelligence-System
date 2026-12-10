@@ -1,2 +1,6 @@
 {"opened_at": "2026-11-26T06:09:39+00:00", "milestone": "Q112-labels", "reason": "Q112 stratified split 50/100 from labels only", "git_commit": "cd2c1adf2c518e3fe4d3e2f8105f0ab309216928"}
 {"opened_at": "2026-11-26T06:15:38+00:00", "milestone": "Q112-fb-dev", "reason": "Q112: copy the 50 FB-dev questions once", "git_commit": "cd2c1adf2c518e3fe4d3e2f8105f0ab309216928"}
+{"opened_at": "2026-12-10T07:30:46+00:00", "milestone": "M6", "reason": "closed-100 final run (dry run)", "git_commit": "b4f140f4925525d82b04395659478b42bb8eec2e"}
+{"opened_at": "2026-12-10T07:32:17+00:00", "milestone": "M6", "reason": "closed-100 final run", "git_commit": "b4f140f4925525d82b04395659478b42bb8eec2e"}
+{"opened_at": "2026-12-10T07:44:56+00:00", "milestone": "M6", "reason": "judge 20261210-130234", "git_commit": "b4f140f4925525d82b04395659478b42bb8eec2e"}
+{"opened_at": "2026-12-10T07:51:36+00:00", "milestone": "M6", "reason": "ragas 20261210-130234", "git_commit": "b4f140f4925525d82b04395659478b42bb8eec2e"}
