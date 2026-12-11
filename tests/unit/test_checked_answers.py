@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from filing_rag.engine.answer import (
+    SYSTEM,
     WRITER_SCHEMA,
     CalcInput,
     Calculation,
@@ -15,7 +16,7 @@ from filing_rag.engine.answer import (
 )
 from filing_rag.engine.calculator import CalcError, Quantity, calculate
 from filing_rag.engine.checked import CheckedAnswerer
-from filing_rag.engine.final import Failure, Status, const_allowed, decide, fmt_value
+from filing_rag.engine.final import Status, const_allowed, decide, fmt_value
 from filing_rag.llm.fake import FakeLLM
 from filing_rag.search.searcher import Hit
 
@@ -112,8 +113,6 @@ def test_percent_points_subtract() -> None:
 @pytest.mark.parametrize(
     ("op", "inputs"),
     [
-        ("subtract", [q(10), q(5, "%")]),  # USD minus percent
-        ("ratio_pct", [q(10), q(5, "shares")]),  # USD over a count
         ("divide", [q(10), q(0)]),
         ("pct_change", [q(0), q(5)]),
         ("add", [q(1)]),
@@ -123,6 +122,18 @@ def test_percent_points_subtract() -> None:
 def test_calculator_refuses_bad_input(op: str, inputs: list[Quantity]) -> None:
     with pytest.raises(CalcError):
         calculate(op, inputs)
+
+
+@pytest.mark.parametrize(
+    ("op", "inputs"),
+    [
+        ("subtract", [q(10), q(5, "%")]),  # USD minus percent
+        ("ratio_pct", [q(10), q(5, "shares")]),  # USD over a count
+    ],
+)
+def test_q129_mixed_unit_kinds_compute_with_a_warning(op: str, inputs: list[Quantity]) -> None:
+    r = calculate(op, inputs)
+    assert r.warnings and "different kinds" in r.warnings[0]
 
 
 def test_fmt_value() -> None:
@@ -173,11 +184,21 @@ def test_a_number_written_by_the_model_is_shown_and_logged() -> None:  # Q122
         "Free cash flow was {k1} dollars.",
     ],
 )
-def test_a_unit_next_to_a_placeholder_is_not_doubled(answer: str) -> None:
-    a = decide(fcf(answer=answer), HITS)
-    assert a.status == Status.ANSWER and not a.sentence_used
+def test_a_unit_next_to_a_placeholder_is_removed_and_the_sentence_kept(answer: str) -> None:
+    a = decide(fcf(answer=answer), HITS)  # Q128: repair, do not drop the sentence
+    assert a.status == Status.ANSWER and a.sentence_used and a.sentence_repaired
     assert "million million" not in a.text and "$$" not in a.text
-    assert a.text.startswith("free cash flow: $80,149 million.")
+    assert a.text.startswith("Free cash flow was $80,149 million.")
+
+
+def test_a_text_claim_in_a_placeholder_shows_its_quote() -> None:  # Q128: no crash
+    out = WriterOutput.model_validate({
+        "found": True, "main": None, "calculations": [],
+        "claims": [{"id": "c1", "label": "driver", "extract": 1, "quote": "new store openings",
+                    "value": None, "unit": None, "period": "FY2023"}],
+        "answer": "The increase came from {c1}."})  # fmt: skip
+    a = decide(out, HITS)
+    assert a.status == Status.ANSWER and a.text.startswith('The increase came from "new store')
 
 
 def test_a_unit_word_away_from_a_placeholder_is_allowed() -> None:
@@ -192,15 +213,27 @@ def test_years_and_dates_in_the_sentence_are_allowed() -> None:
     assert "$80,149 million (FY2023, FY 23)." in a.text
 
 
-def test_a_failed_calculation_makes_a_partial_answer_without_a_main_value() -> None:
-    pct = claim("c2", "Payments for acquisition of property, plant and equipment (8,796)", 12.5,
-                label="capex", unit="%")  # fmt: skip
-    a = decide(fcf(claims=[OCF, pct]), HITS)  # USD minus % -> calculator error
+def test_a_failed_main_calculation_makes_a_partial_answer_without_a_main_value() -> None:
+    zero = claim("c2", "Payments for acquisition of property, plant and equipment (8,796)", 0,
+                 label="capex")  # fmt: skip
+    out = fcf(claims=[OCF, zero], answer="Free cash flow was {k1}.")
+    k = Calculation(id="k1", op="ratio_pct", inputs=[ref("c1"), ref("c2")], label="free cash flow",
+                    unit="%")  # fmt: skip
+    a = decide(out.model_copy(update={"calculations": [k]}), HITS)  # division by zero
     assert a.status == Status.PARTIAL
     assert a.main_value is None and not a.to_baseline().value
-    assert "Checked facts: operating cash: $88,945 million; capex: 12.5%." in a.text
-    assert "Could not check: free cash flow." in a.text
+    assert "Checked facts: operating cash: $88,945 million; capex: $0 million." in a.text
+    assert "Could not compute: free cash flow." in a.text
     assert a.failures == {"calc_error": 1}
+
+
+def test_q129_an_unused_failed_calculation_is_only_a_warning() -> None:
+    out = fcf()
+    bad = Calculation(id="k9", op="divide", inputs=[ref("c1"), CalcInput(const=0)], label="bad",
+                      unit=None)  # fmt: skip
+    a = decide(out.model_copy(update={"calculations": [*out.calculations, bad]}), HITS)
+    assert a.status == Status.ANSWER and a.main_value == 80149 and a.sentence_used
+    assert any(w.startswith("k9: failed, not used") for w in a.warnings)
 
 
 def test_found_false_is_a_refusal() -> None:
@@ -260,18 +293,20 @@ def test_the_prompt_numbers_the_extracts() -> None:
     llm = FakeLLM([writer_json(fcf())])
     CheckedAnswerer(llm).answer("FCF?", HITS)
     user = llm.calls[0]["user"]
-    assert "[1] APPLE_2023Q3_10Q, page 20" in user and "[2] APPLE_2023Q3_10Q, page 8" in user
-    assert "Question: FCF?" in user
+    assert '<extract id="1" doc="APPLE_2023Q3_10Q" page="20"' in user
+    assert '<extract id="2" doc="APPLE_2023Q3_10Q" page="8"' in user
+    assert user.rstrip().endswith("<question>\nFCF?\n</question>")  # Q127: question last
+    assert "# 1. Goal" in llm.calls[0]["system"] and "# 1. Goal" not in user
 
 
 # ---------- Q113: fixed operations + fixed numbers ----------
 
 
-def test_multiply_keeps_the_one_unit_and_refuses_two() -> None:
+def test_multiply_keeps_the_one_unit_and_computes_two_with_a_warning() -> None:
     r = calculate("multiply", [Quantity(365, None, const=True), Quantity(42.5, "USD million")])
     assert (r.value, r.unit, r.formula) == (365 * 42.5, "USD million", "365 x 42.5")
-    with pytest.raises(CalcError, match="at most one input with a unit"):
-        calculate("multiply", [Quantity(2, "USD million"), Quantity(3, "USD million")])
+    two = calculate("multiply", [Quantity(2.5, "USD"), Quantity(4, "million shares")])  # Q129
+    assert two.value == 10_000_000 and two.unit is None and "several inputs" in two.warnings[0]
     with pytest.raises(CalcError, match="2 or more"):
         calculate("multiply", [Quantity(2, "USD")])
 
@@ -290,8 +325,8 @@ def test_one_minus_a_ratio_and_only_fixed_numbers_fail() -> None:
     payout = calculate("divide", [Quantity(46, "USD million"), Quantity(100, "USD million")])
     r = calculate("subtract", [Quantity(1, None, const=True), Quantity(payout.value, None)])
     assert r.value == pytest.approx(0.54)
-    with pytest.raises(CalcError, match="at least one must be a filing value"):
-        calculate("add", [Quantity(1, None, const=True), Quantity(2, None, const=True)])
+    r = calculate("add", [Quantity(1, None, const=True), Quantity(2, None, const=True)])
+    assert r.value == 3 and r.warnings == ("every input is a fixed number",)  # Q129
     with pytest.raises(CalcError, match="unknown op"):
         calculate("power", [Quantity(1, None), Quantity(2, None)])
 
@@ -322,23 +357,22 @@ def test_an_average_with_an_allowed_fixed_number_is_answered() -> None:
     assert "97,741 / 2" in a.text  # the main formula; k1 = 88,945 + 8,796
 
 
-def test_a_filing_number_given_as_a_fixed_number_fails_the_calculation() -> None:
+def test_q129_a_fixed_number_not_in_the_question_is_only_a_warning() -> None:
     a = decide(two_year_average(8796), HITS, "What was the average?")
-    assert a.status != Status.ANSWER
-    k2 = next(i for i in a.items if i.id == "k2")
-    assert k2.failure == Failure.CALC_ERROR and "not allowed" in (k2.detail or "")
+    assert a.status == Status.ANSWER
+    assert any("fixed number 8,796 is not in the question" in w for w in a.warnings)
     ok = decide(two_year_average(8796), HITS, "Divide by 8796 as the formula says.")
-    assert ok.status == Status.ANSWER  # written in the question → allowed
+    assert ok.status == Status.ANSWER and not ok.warnings  # written in the question
 
 
-def test_an_input_with_both_ref_and_const_fails_only_that_calculation() -> None:
+def test_q129_an_input_with_both_ref_and_const_uses_ref_with_a_warning() -> None:
     out = fcf()
-    bad = Calculation(id="k9", op="add", inputs=[CalcInput(ref="c1", const=2), ref("c2")],
-                      label="bad", unit=None)  # fmt: skip
-    a = decide(out.model_copy(update={"calculations": [*out.calculations, bad]}), HITS)
+    both = Calculation(id="k9", op="add", inputs=[CalcInput(ref="c1", const=2), ref("c2")],
+                       label="both", unit=None)  # fmt: skip
+    a = decide(out.model_copy(update={"calculations": [*out.calculations, both]}), HITS)
     k9 = next(i for i in a.items if i.id == "k9")
-    assert "exactly one of ref or const" in (k9.detail or "")
-    assert a.main_value == 80149  # the main calculation still works
+    assert k9.ok and any("both ref and const" in w for w in a.warnings)
+    assert a.main_value == 80149
 
 
 def test_writer_schema_and_prompt_have_the_q113_inputs() -> None:
@@ -346,7 +380,7 @@ def test_writer_schema_and_prompt_have_the_q113_inputs() -> None:
     assert calc["op"]["enum"] == ["add", "subtract", "multiply", "divide", "ratio_pct",
                                   "pct_change", "average"]  # fmt: skip
     assert set(calc["inputs"]["items"]["required"]) == {"ref", "const"}
-    assert '{"ref": null, "const": 3}' in build_prompt("q", HITS)
+    assert '{"ref": null, "const": 3}' in SYSTEM  # Q127: the rules are in the system prompt
     assert Calculation.model_validate({"id": "k1", "op": "add", "inputs": ["c1", "c2"],
                                        "label": "x"}).refs == ["c1", "c2"]  # fmt: skip
 
@@ -357,9 +391,18 @@ def test_an_empty_ref_counts_as_null() -> None:
     assert CalcInput.model_validate({"ref": "k4", "const": None}).ref == "k4"
 
 
-def test_prompt_shows_the_average_example() -> None:
-    p = build_prompt("q", HITS)
-    assert '{"ref": null, "const": 3}' in p and 'never ""' in p
+def test_system_prompt_shows_the_input_forms() -> None:
+    assert '{"ref": null, "const": 3}' in SYSTEM and 'never ""' in SYSTEM
+    assert "average" in SYSTEM
+
+
+def test_q127_system_prompt_order_and_user_message() -> None:
+    order = ["# 1. Goal", "# 2. What you should do", "# 3. Rules", "## Formulas",
+             "## Facts and quotes", "# 4. Example"]  # fmt: skip
+    pos = [SYSTEM.index(x) for x in order]
+    assert pos == sorted(pos)
+    user = build_prompt("q", HITS)
+    assert user.startswith("<extracts>") and "# 3. Rules" not in user
 
 
 def test_q120_rule_off_keeps_the_sentence_and_logs_the_number() -> None:

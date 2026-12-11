@@ -22,3 +22,7 @@ Free prose with [N] markers checked by an AI judge; sources listed only (V2); LL
 
 ## Amendment (2026-11-30, Q122)
 Part 3 is withdrawn. On the FB-dev set the quote check never caught a proven wrong number, but it removed correct claims (badly quoted rows, a quote without its number, PDF text that differs from the quote). Measure run (Q121): 3 failures, all correct numbers. The calculator (part 1), the JSON claims with an extract number for the source page (part 2) and the JSON retry (part 4) stay. Risk accepted: a wrong number from the writer reaches the user with a source page; the judge and the Correct metric measure this offline.
+
+## Amendment (2026-12-11, Q129)
+Only the checks needed to build an answer block it: valid JSON with unique IDs (retry once), `found = false`, a calculation that cannot run, and a placeholder that cannot be filled. The calculator guards that only judged the inputs (unit kinds, two units in a multiply, the fixed-number list) are now warnings in the run row. Reason (user): many manual checks dropped good answers to a fallback text; add a blocking check only on a measured failure. The calculator (part 1) and the JSON claims (part 2) stay.
+

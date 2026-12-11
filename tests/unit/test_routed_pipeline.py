@@ -357,4 +357,4 @@ def test_router_metrics_reach_the_writer_and_the_run_row() -> None:  # Q123
     )  # fmt: skip
     rows, _ = run([question("dev_0001")], pipe, max_cost_usd=1.0)
     assert rows[0]["metrics"] == ["roa"]
-    assert "Metric definitions:\n- Return on assets (ROA):" in writer.calls[0]["user"]
+    assert "<definitions>\n- Return on assets (ROA):" in writer.calls[0]["user"]

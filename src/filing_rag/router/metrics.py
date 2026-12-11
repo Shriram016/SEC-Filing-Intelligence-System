@@ -16,11 +16,11 @@ from pathlib import Path
 DEFAULT_PATH = Path(__file__).with_name("metrics.json")
 MAX_METRICS = 3  # metrics per question that the writer gets
 
-FORMULA_PRINCIPLES = """Formula rules:
+FORMULA_PRINCIPLES = """## Formulas
 1. If the question gives a formula or a definition, use it.
-2. Say in the answer which definition you used.
-3. If no definition is given below or in the question, use the standard analyst definition
-   and name it."""
+2. Else, if a metric definition is given, use it.
+3. Else, use the standard analyst definition.
+In each case, name the definition in your answer."""
 
 
 @dataclass(frozen=True)

@@ -106,10 +106,13 @@ def test_scale_constant_rescales_an_amount() -> None:
     assert r.value == 2500 and r.unit == "USD million"
     r = calculate("divide", [Quantity(5_000_000, "shares"), Quantity(1e6, None, const=True)])
     assert r.value == 5 and r.unit == "million shares"
-    with pytest.raises(CalcError):
-        calculate("divide", [Quantity(12.5, "%"), Quantity(1000, None, const=True)])
-    with pytest.raises(CalcError):
-        calculate("divide", [Quantity(0.5, None), Quantity(1000, None, const=True)])
+    # Q129: no scale to change -> a plain divide, not an error
+    assert (
+        calculate("divide", [Quantity(12.5, "%"), Quantity(1000, None, const=True)]).value == 0.0125
+    )
+    assert (
+        calculate("divide", [Quantity(0.5, None), Quantity(1000, None, const=True)]).value == 0.0005
+    )
 
 
 def test_rescale_unit() -> None:

@@ -159,6 +159,8 @@ def _checked_fields(c: Any) -> dict[str, Any]:
         "check_failures": c.failures,
         "model_sentence": c.model_sentence,
         "sentence_used": c.sentence_used,
+        "sentence_repaired": c.sentence_repaired,  # Q128
+        "warnings": c.warnings,  # Q129: logged checks that no longer block
         "unchecked_numbers": c.unchecked_numbers,  # Q120
         "items": [{"id": i.id, "kind": i.kind, "label": i.label, "value": i.value,
                    "unit": i.unit, "failure": str(i.failure) if i.failure else None,

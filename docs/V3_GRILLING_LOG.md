@@ -802,3 +802,23 @@ Also watch: the 361 PDFs are hosted on company sites (links can break) and Finan
 - **Answer (user, 2026-12-10):** "RAGAS on open AI".
 - **Rule:** `ragas_provider` (default `openai`), `ragas_model = gpt-6-luna` (same price as Haiku, $0.10 / $0.50; Sol would be about 20× the cost because RAGAS makes many calls), `ragas_anthropic_model` keeps Haiku; `ragas_client()` picks the client; `CostMeter` reads both token names. 481 tests.
 - **Smoke (2026-12-10, $0.015):** 2 run-9 answers, no errors, 4 metrics each (fb_02608 faith 0.80 / relev 0.78 / c.prec 0.22 / c.rec 1.00; fb_00206, a "not relevant" text answer, faith 0.20 / c.rec 0.00). Scores are not comparable with the Haiku RAGAS run 4 (another judge model).
+
+## Q127 — Writer prompt layout and reading rules
+
+- **Question:** The FB-dev failure study (API run 1, 12 failures) found 5 writer failures with the facts in the chunks. The writer made other reading choices than the gold (scope, table, reported vs own number, two similar lines, fiscal-year names). The old prompt: 3-sentence system prompt; format rules after the chunks; no reading rules; "one or two short sentences"; "no outside knowledge" vs "standard analyst definition". How should the writer prompt look?
+- **Answer (user, 2026-12-11):** order = 1. goal, 2. what to do, 3. rules, 4. one simple example, 5. question and chunks last; a cleaner format part. Draft approved ("this is okay for now").
+- **Rule:** see `engine.md` §3.4 "Prompt layout". The formula rules have one source (`router/metrics.py` `FORMULA_PRINCIPLES`, new order: question's formula → given definition → standard analyst definition). The extract `context` label is now sent. The schema is unchanged. 484 tests.
+- **Test plan:** 2–3 FB-dev writer failures on the CLI ($0), then decide. The closed 100 are used: no new final score.
+
+## Q128 — Keep the sentence: repair units, text claims, answer shapes
+
+- **Question:** With the Q127 prompt, 2 of 3 test sentences were dropped ("{c1} million" next to a placeholder), and a text claim (value null) in a placeholder crashed `_fill` (confirmed with a free test). The prompt did not name the answer cases. What to do?
+- **Answer (user, 2026-12-11):** make the fixes.
+- **Rule:** code removes a unit / scale / currency sign next to a placeholder and keeps the sentence (`repair_units`, `sentence_repaired` logged); a text claim in a placeholder shows its quote; the writer prompt lists 6 answer shapes. 485 tests.
+
+## Q129 — Only mandatory checks after the writer
+
+- **Question:** After the writer call the code had about 20 checks; several dropped good answers to a fallback text (fb_06247 partial on one step, multiply with two units on fb_02119, the fixed-number guard). Which checks should block?
+- **Answer (user, 2026-12-11):** "we need to have the absolute mandatory checks first and only based on failures we can add any others checks"; "we will only have those 5 checks post answer LLM, rest others are not needed".
+- **Rule:** see `engine.md` §3.6 Q129 and the ADR-0003 amendment. 5 blocking checks; the rest are `warnings` in the run row (`CheckedAnswer.warnings`, `Item.warnings`, `CalcResult.warnings`). 486 tests.
+

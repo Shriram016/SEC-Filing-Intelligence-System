@@ -3,12 +3,18 @@
 Inputs are checked claims or earlier results, each a value with a unit, or fixed numbers
 (Q113: `const=True`, no unit; the caller checks which constants are allowed). Amounts are
 converted to a common scale before add / subtract; a ratio or a change is scale-free. Inputs of
-different families (USD vs % vs count) are refused, and so is a division by zero.
+different families (USD vs % vs count) give a warning (Q129); a division by zero is refused.
 Q118: `divide` takes any two values (only a zero divisor is refused). Both go to full units first;
 the same family gives a plain ratio, different families give "A per B" ("USD per share").
 
-Q113 units: `multiply` takes at most one input with a unit and keeps it; `divide` by a fixed
+Q113 units: `multiply` keeps the unit of its one input with a unit; `divide` by a fixed
 number keeps the unit of the first input; amount / amount is a plain ratio (no unit).
+
+Q129 (user, 2026-12-11): the calculator raises only when it cannot compute: unknown op, no
+inputs, a wrong input count, a division by zero, a change from zero. Everything else is computed
+and gets a warning in `CalcResult.warnings` (logged in the run row, never blocks): mixed unit
+kinds, several inputs with a unit in `multiply` (computed in full units, no unit), only fixed
+numbers.
 Q116: `average` (2+ inputs, like `add`); an amount divided or multiplied by 1,000 / 1,000,000 /
 1,000,000,000 keeps its size and gets a new scale word in its unit.
 """
@@ -38,6 +44,7 @@ class CalcResult:
     value: float
     unit: str | None
     formula: str  # e.g. "88,945 - 8,796", for the answer and the logs
+    warnings: tuple[str, ...] = ()  # Q129: logged only
 
 
 def fmt_number(x: float) -> str:
@@ -47,16 +54,17 @@ def fmt_number(x: float) -> str:
     return f"{x:,.2f}".rstrip("0").rstrip(".")
 
 
-def _same_family(inputs: Sequence[Quantity]) -> str:
+def _family(inputs: Sequence[Quantity], warnings: list[str]) -> str:
+    """The unit kind of the first input; Q129: mixed kinds are a warning, not an error."""
     families = {unit_family(q.unit) for q in inputs}
     if len(families) != 1:
-        raise CalcError(f"inputs of different kinds: {sorted(families)}")
-    return families.pop()
+        warnings.append(f"inputs of different kinds: {sorted(families)}")
+    return unit_family(inputs[0].unit)
 
 
-def _amounts(inputs: Sequence[Quantity]) -> tuple[list[float], str | None]:
+def _amounts(inputs: Sequence[Quantity], warnings: list[str]) -> tuple[list[float], str | None]:
     """Values in the scale of the first input (for add / subtract), and that unit."""
-    family = _same_family(inputs)
+    family = _family(inputs, warnings)
     if family == "pct":
         return [q.value for q in inputs], inputs[0].unit
     base = unit_scale(inputs[0].unit)
@@ -111,22 +119,34 @@ def _rescale(inputs: Sequence[Quantity], op: str) -> CalcResult | None:
     if a.const or not b.const or b.value not in SCALE_CONSTANTS:
         return None
     if a.unit is None or unit_family(a.unit) == "pct":
-        raise CalcError("a scale constant needs an amount with a unit")
+        return None  # Q129: no scale to change; plain multiply / divide
     shown = fmt_number(a.value) if a.value >= 0 else f"({fmt_number(a.value)})"
-    if op == "divide":
-        return CalcResult(a.value / b.value, rescale_unit(a.unit, b.value),
-                          f"{shown} / {fmt_number(b.value)}")  # fmt: skip
-    return CalcResult(a.value * b.value, rescale_unit(a.unit, 1 / b.value),
-                      f"{shown} x {fmt_number(b.value)}")  # fmt: skip
+    try:
+        if op == "divide":
+            return CalcResult(a.value / b.value, rescale_unit(a.unit, b.value),
+                              f"{shown} / {fmt_number(b.value)}")  # fmt: skip
+        return CalcResult(a.value * b.value, rescale_unit(a.unit, 1 / b.value),
+                          f"{shown} x {fmt_number(b.value)}")  # fmt: skip
+    except CalcError:
+        return None  # no scale word for the new size; plain multiply / divide
 
 
 def calculate(op: str, inputs: Sequence[Quantity]) -> CalcResult:
+    """Q129: raise only when the result cannot be computed; other issues are warnings."""
+    warnings: list[str] = []
+    res = _calculate(op, inputs, warnings)
+    if not warnings:
+        return res
+    return CalcResult(res.value, res.unit, res.formula, tuple(res.warnings) + tuple(warnings))
+
+
+def _calculate(op: str, inputs: Sequence[Quantity], warnings: list[str]) -> CalcResult:
     if op not in OPS:
         raise CalcError(f"unknown op: {op}")
     if not inputs:
         raise CalcError("no inputs")
     if all(q.const for q in inputs):
-        raise CalcError("every input is a fixed number; at least one must be a filing value")
+        warnings.append("every input is a fixed number")
     # a negative input in parentheses: "88,945 + (-8,796)", not "88,945 + -8,796"
     shown = [fmt_number(q.value) if q.value >= 0 else f"({fmt_number(q.value)})" for q in inputs]
     if op in MANY_INPUTS and len(inputs) < 2:
@@ -135,15 +155,18 @@ def calculate(op: str, inputs: Sequence[Quantity]) -> CalcResult:
     if scaled is not None:
         return scaled
     if op in ("add", "average"):
-        vals, unit = _amounts(inputs)
+        vals, unit = _amounts(inputs, warnings)
         if op == "average":
             return CalcResult(sum(vals) / len(vals), unit, f"({' + '.join(shown)}) / {len(vals)}")
         return CalcResult(sum(vals), unit, " + ".join(shown))
     if op == "multiply":
         with_unit = [q for q in inputs if _has_unit(q)]
-        if len(with_unit) > 1:
-            raise CalcError("multiply takes at most one input with a unit")
         product = 1.0
+        if len(with_unit) > 1:  # Q129: compute in full units, no unit, warn
+            warnings.append("multiply: several inputs with a unit; result has no unit")
+            for q in inputs:
+                product *= q.value * (1.0 if q.const else unit_scale(q.unit))
+            return CalcResult(product, None, " x ".join(shown))
         for q in inputs:
             product *= q.value
         unit = with_unit[0].unit if with_unit else None
@@ -157,7 +180,7 @@ def calculate(op: str, inputs: Sequence[Quantity]) -> CalcResult:
         unit = a.unit if b.const else None  # amount / 3 keeps the amount's unit
         return CalcResult(a.value / b.value, unit, f"{shown[0]} / {shown[1]}")
     if op == "subtract":
-        vals, unit = _amounts(inputs)
+        vals, unit = _amounts(inputs, warnings)
         return CalcResult(vals[0] - vals[1], unit, f"{shown[0]} - {shown[1]}")
     if op == "divide":  # Q118: any two values, in full units
         bv = b.value * unit_scale(b.unit)
@@ -166,7 +189,7 @@ def calculate(op: str, inputs: Sequence[Quantity]) -> CalcResult:
         same = unit_family(a.unit) == unit_family(b.unit)
         unit = None if same else f"{_base_unit(a.unit)} per {_base_unit(b.unit)}"
         return CalcResult(a.value * unit_scale(a.unit) / bv, unit, f"{shown[0]} / {shown[1]}")
-    family = _same_family(inputs)
+    family = _family(inputs, warnings)
     av, bv = (a.value, b.value) if family == "pct" else (
         a.value * unit_scale(a.unit), b.value * unit_scale(b.unit))  # fmt: skip
     if op == "pct_change":

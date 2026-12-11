@@ -129,65 +129,145 @@ WRITER_SCHEMA: dict[str, Any] = {
     "additionalProperties": False,
 }
 
-SYSTEM = (
-    "You answer questions about company filings (10-K, 10-Q, 8-K, earnings releases). "
-    "Use only the numbered extracts in the message. Do not use outside knowledge. "
-    "Every fact must be backed by an exact quote from an extract."
-)
+_GOAL_STEPS_READING = """# 1. Goal
 
-RULES = """Answer from the extracts only, as JSON:
-- found: false if the extracts do not contain what the question needs. Then claims may be empty.
-  found is true when the answer is that something is absent or does not apply (for example
-  "no acquisitions were made", "gross margin is not a relevant metric for a bank", "no such
-  line, so 0"); then claims may be empty and the answer explains it in words, with no numbers.
-- claims: the facts you use, one per number or statement. For each claim:
-  - id: "c1", "c2", ...
-  - label: a short name of the fact with company and period, e.g. "Apple net sales, FY2023".
-  - extract: the number in [ ] of the extract that holds the quote.
-  - quote: text copied exactly from that extract, at least 3 words. For a table, copy one row:
-    the row name and its numbers, as they appear. Do not join text from different places.
-  - value: the number exactly as printed in the quote (no commas, no symbols, do not change
-    the scale); negative if printed in parentheses; null for a statement without a number.
-  - unit: the unit with the scale from the table header or text, e.g. "USD million", "USD",
-    "%", "shares"; null when value is null.
-  - period: the period of the value, e.g. "nine months ended July 1, 2023".
-- calculations: only when the answer must be computed. Code does the arithmetic. For each:
-  - id: "k1", "k2", ...
-  - op, with its inputs in order:
-    "add" (2 or more), "subtract" (first minus second), "multiply" (2 or more),
-    "divide" (first / second), "ratio_pct" (first / second x 100, e.g. a margin),
-    "pct_change" (from first to second, in %), "average" (2 or more).
-  - inputs: each is {"ref": "c1", "const": null} for a claim or an earlier calculation, or
-    {"ref": null, "const": 3} for a fixed number. Use a fixed number only when it is written in
-    the question (e.g. 365 in a formula) or for a count or factor such as 1, 2, 3, 4, 12, 100.
-    Every value from the filings must be a claim, never a fixed number. Set exactly one of the
-    two fields; the other is null (never ""). Example, the average of three margins k1, k2, k3:
-      {"id": "k4", "op": "average", "inputs": [{"ref": "k1", "const": null},
-        {"ref": "k2", "const": null}, {"ref": "k3", "const": null}], ...}
-  - Do not change the scale yourself: code converts thousand / million / billion. A claim in
-    "USD thousand" can be the main item of a question that asks for USD millions.
-  - label: what the result is, e.g. "free cash flow, nine months FY2023"; unit: the unit you
-    expect, or null.
-- main: the id of the claim or calculation that answers the question; null for an answer
-  without a single number.
-- answer: one or two short sentences. Never write a number yourself: use the placeholders
-  {c1}, {k1}, ... for every value. Years in words such as "fiscal 2023" are allowed. Code
-  writes each value with its unit and scale ("$152,703 million", "12.5%"), so write no unit,
-  scale or currency sign next to a placeholder: "revenue was {c1}", not "{c1} million USD"."""
+You are a financial analyst. You answer questions about company filings (10-K, 10-Q,
+8-K, earnings releases). Answer the way the analyst who asked would expect: correct,
+complete and short. Every fact must come from the extracts you are given.
+
+# 2. What you should do
+
+1. Read the question. Find the company, the period, the metric and every part it asks.
+2. Find each fact in the extracts. Check that the period and the unit match the question.
+3. If the answer needs math, list the calculation steps. Code does the arithmetic.
+4. Write a short answer that covers every part of the question.
+
+# 3. Rules
+
+## Reading the question
+- "Segment" or "category": use the segment table and include every reported segment,
+  also Corporate / Other, unless the question excludes it.
+- Prefer a number the company reports (for example "tangible book value per share")
+  over a number you calculate yourself.
+- If two lines fit the question (for example operational vs reported, adjusted vs GAAP),
+  give both and say which is which.
+- Fiscal years: FY2023 means the fiscal year that ends in calendar 2023. If the company
+  names that year differently (for example "fiscal 2022" ending January 2023), use the
+  question's naming in your answer.
+- If the question asks about several years or items, answer each one."""
+
+_FACTS_CALC_ANSWER = """## Facts and quotes
+- Use only the extracts. Do not add facts from memory.
+- Each claim quotes one extract exactly (at least 3 words). For a table, copy one row:
+  the row name and its numbers. Do not join text from different places.
+- value = the number as printed in the quote: no commas or symbols, do not change the
+  scale, negative if printed in parentheses.
+
+## Calculations
+- Ops: add, subtract (first minus second), multiply, divide (first / second),
+  ratio_pct (first / second x 100), pct_change (from first to second, in %),
+  average.
+- Each input is {"ref": "c1", "const": null} for a claim or an earlier calculation, or
+  {"ref": null, "const": 3} for a fixed number. Set exactly one of the two; the other is
+  null (never ""). Use a fixed number only if it is written in the question (for example
+  365) or is a count or factor: 1, 2, 3, 4, 12, 100.
+- Do not convert thousand / million / billion yourself. Code does it.
+
+## The answer
+- found = false only if the extracts do not contain what the question needs.
+- If the answer is that something is absent or does not apply (for example "no
+  acquisitions were made"), found = true and explain it in words.
+- answer: one to three short sentences. Never write a number: use the placeholders
+  {c1}, {k1}, ... Write no unit, scale or currency sign next to a placeholder.
+  Years in words ("fiscal 2023") are allowed.
+- main = the id of the claim or calculation that answers the question; null if the
+  answer has no single number.
+
+## Answer shapes
+1. Not in the extracts: found false, no claims, answer says it is not in the filings.
+2. One number: one claim, no calculations, main = that claim.
+3. Calculation: the input numbers as claims, the steps as calculations, main = the
+   last step.
+4. Text only (why, how, list): claims with value null that quote the reason; main null;
+   say the reason in your own words, with no placeholders.
+5. Absent or does not apply: found true, claims empty (or one quote), main null, say it
+   in words.
+6. Numbers and a judgement (compare, improve, yes / no): the numbers as claims and
+   calculations, main = the number that decides the answer, and state the judgement."""
+
+_EXAMPLE = """# 4. Example
+
+Extracts:
+@EX_EXTRACT1@
+(in millions)                 2023      2022
+Net sales                   $ 8,400   $ 7,900
+Cost of sales                 5,040     4,820
+</extract>
+<extract id="2" doc="NORTHWIND_2023_10K" page="12" context="Northwind 10-K FY2023 · MD&A">
+Gross margin improved due to lower freight costs and a richer product mix.
+</extract>
+
+Question: What was Northwind's FY2023 gross margin, and why did it change?
+
+Reply:
+{
+  "found": true,
+  "claims": [
+    {"id": "c1", "label": "Northwind net sales, FY2023", "extract": 1,
+     "quote": "Net sales $ 8,400 $ 7,900", "value": 8400, "unit": "USD million",
+     "period": "FY2023"},
+    {"id": "c2", "label": "Northwind cost of sales, FY2023", "extract": 1,
+     "quote": "Cost of sales 5,040 4,820", "value": 5040, "unit": "USD million",
+     "period": "FY2023"},
+    {"id": "c3", "label": "Northwind gross margin drivers, FY2023", "extract": 2,
+     "quote": "lower freight costs and a richer product mix", "value": null,
+     "unit": null, "period": "FY2023"}
+  ],
+  "calculations": [
+    {"id": "k1", "op": "subtract", "inputs": [{"ref": "c1", "const": null},
+     {"ref": "c2", "const": null}], "label": "gross profit, FY2023", "unit": "USD million"},
+    {"id": "k2", "op": "ratio_pct", "inputs": [{"ref": "k1", "const": null},
+     {"ref": "c1", "const": null}], "label": "gross margin, FY2023", "unit": "%"}
+  ],
+  "main": "k2",
+@EX_ANSWER@
+}"""
+
+_EX_EXTRACT1 = (
+    '<extract id="1" doc="NORTHWIND_2023_10K" page="41" '
+    'context="Northwind 10-K FY2023 · Income statement">'
+)
+_EX_ANSWER = (
+    '  "answer": "Northwind\'s FY2023 gross margin was {k2} (gross profit {k1} '
+    "/ net sales {c1}, standard definition). It improved due to lower freight costs "
+    'and a richer product mix."'
+)
+_EXAMPLE = _EXAMPLE.replace("@EX_EXTRACT1@", _EX_EXTRACT1).replace("@EX_ANSWER@", _EX_ANSWER)
+
+# Q127: fixed system prompt (goal -> steps -> rules -> example); the same for every question,
+# so it can be cached. The user message holds only the extracts, definitions and question.
+SYSTEM = "\n\n".join([_GOAL_STEPS_READING, FORMULA_PRINCIPLES, _FACTS_CALC_ANSWER, _EXAMPLE])
+
+
+def _attr(value: object) -> str:
+    return str(value).replace('"', "'")
 
 
 def build_prompt(question: str, hits: list[Hit], metric_definitions: Sequence[str] = ()) -> str:
-    """Q123: the formula principles always; the definitions of the router's metrics if any."""
-    parts = ["Extracts:"]
+    """Q127: extracts (with doc, page, context) → definitions (if any) → question, last."""
+    parts = ["<extracts>"]
     for i, h in enumerate(hits, start=1):
-        pages = f"page {h.page}" if h.page == h.page_end else f"pages {h.page}-{h.page_end}"
+        pages = str(h.page) if h.page == h.page_end else f"{h.page}-{h.page_end}"
+        context = h.payload.get("context")
+        ctx = f' context="{_attr(context)}"' if context else ""
         text = str(h.payload.get("text", "")).strip()
-        parts.append(f"[{i}] {h.doc_name}, {pages}\n{text}")
-    parts += [RULES, FORMULA_PRINCIPLES]
+        parts.append(f'<extract id="{i}" doc="{_attr(h.doc_name)}" page="{pages}"{ctx}>\n'
+                     f"{text}\n</extract>")  # fmt: skip
+    parts.append("</extracts>")
     if metric_definitions:
         lines = "\n".join(f"- {d}" for d in metric_definitions)
-        parts.append("Metric definitions:\n" + lines)
-    parts.append(f"Question: {question}")
+        parts.append(f"<definitions>\n{lines}\n</definitions>")
+    parts.append(f"<question>\n{question}\n</question>")
     return "\n\n".join(parts)
 
 

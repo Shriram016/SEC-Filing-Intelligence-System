@@ -82,13 +82,16 @@ def test_no_metric_gives_no_definitions() -> None:
 
 
 def test_writer_prompt_has_principles_always_and_only_chosen_definitions() -> None:
+    from filing_rag.engine.answer import SYSTEM
+
+    assert FORMULA_PRINCIPLES in SYSTEM  # Q127: always sent, in the fixed system prompt
     plain = build_prompt("q?", hits())
-    assert FORMULA_PRINCIPLES in plain and "Metric definitions" not in plain
+    assert "<definitions>" not in plain
     defs = MetricCatalog.load().definitions(["inventory_turnover"])
     p = build_prompt("q?", hits(), defs)
-    assert "Metric definitions:\n- Inventory turnover:" in p
+    assert "<definitions>\n- Inventory turnover:" in p
     assert "Quick ratio" not in p
-    assert p.index(FORMULA_PRINCIPLES) < p.index("Metric definitions") < p.index("Question: q?")
+    assert p.index("</extracts>") < p.index("<definitions>") < p.index("<question>\nq?")
 
 
 def test_checked_answerer_sends_the_definitions_to_the_writer() -> None:
